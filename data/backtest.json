@@ -1,0 +1,74 @@
+{
+ "period": {
+  "start": "2019-01-02",
+  "end": "2026-12-13"
+ },
+ "generated": "2026-12-13T19:56:45+00:00",
+ "method": "Même moteur que la saison : décision à la clôture, exécution à l'ouverture suivante, frais 0.10 %, glissement 0.05 %, dividendes inclus.",
+ "strategies": {
+  "bitcoin": {
+   "cagr_pct": 32.5,
+   "max_dd_pct": -52.5,
+   "vol_pct": 44.2,
+   "sharpe": 0.86,
+   "x": 9.34,
+   "orders_per_year": 4.3,
+   "worst_year_pct": -13.1,
+   "best_year_pct": 174.9,
+   "two_months": {
+    "p10_pct": -17.9,
+    "median_pct": 0.0,
+    "p90_pct": 44.9,
+    "positive_share_pct": 44.0
+   }
+  },
+  "momentum": {
+   "cagr_pct": 4.3,
+   "max_dd_pct": -33.5,
+   "vol_pct": 17.7,
+   "sharpe": 0.33,
+   "x": 1.4,
+   "orders_per_year": 4.9,
+   "worst_year_pct": -25.3,
+   "best_year_pct": 28.2,
+   "two_months": {
+    "p10_pct": -6.3,
+    "median_pct": 2.0,
+    "p90_pct": 7.6,
+    "positive_share_pct": 64.0
+   }
+  },
+  "sp500": {
+   "cagr_pct": 15.0,
+   "max_dd_pct": -33.1,
+   "vol_pct": 18.5,
+   "sharpe": 0.85,
+   "x": 3.04,
+   "orders_per_year": 0.1,
+   "worst_year_pct": -17.5,
+   "best_year_pct": 31.7,
+   "two_months": {
+    "p10_pct": -5.0,
+    "median_pct": 3.4,
+    "p90_pct": 8.5,
+    "positive_share_pct": 74.0
+   }
+  },
+  "tendance": {
+   "cagr_pct": 4.8,
+   "max_dd_pct": -9.3,
+   "vol_pct": 6.6,
+   "sharpe": 0.75,
+   "x": 1.45,
+   "orders_per_year": 57.6,
+   "worst_year_pct": -6.5,
+   "best_year_pct": 10.3,
+   "two_months": {
+    "p10_pct": -2.0,
+    "median_pct": 0.8,
+    "p90_pct": 3.8,
+    "positive_share_pct": 63.0
+   }
+  }
+ }
+}

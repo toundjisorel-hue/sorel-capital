@@ -8,7 +8,7 @@ import pandas as pd
 
 from . import config
 from .broker import Book, Fill
-from .data import Market
+from .data import NY, Market
 from .strategies import RULES, Decision
 
 log = logging.getLogger("sorel.engine")
@@ -53,10 +53,22 @@ class DayResult:
                              "strategy": sid, "kind": kind, "text": text})
 
 
+def _session_opened(now: datetime) -> str | None:
+    """Date (New York) de la séance du jour si Wall Street a déjà ouvert (9 h 30, jour de semaine).
+
+    Un ordre décidé après l'ouverture ne peut pas être exécuté au prix d'ouverture de cette même séance.
+    """
+    ny = now.astimezone(NY)
+    if ny.weekday() < 5 and (ny.hour, ny.minute) >= (9, 30):
+        return ny.strftime("%Y-%m-%d")
+    return None
+
+
 def run_day(state: dict, market: Market, decide_ai=None) -> DayResult:
     """Fait avancer le championnat d'une exécution. `decide_ai` fournit la décision du gérant IA."""
     now = market.now
     today = now.strftime("%Y-%m-%d")
+    opened = _session_opened(now)
     start = config.SEASON["start"]
     started = today >= start
     res = DayResult()
@@ -150,6 +162,8 @@ def run_day(state: dict, market: Market, decide_ai=None) -> DayResult:
                     else:
                         d = market.last_date(sym)
                         after[sym] = _d(d) if d is not None else today
+                        if opened and opened > after[sym]:
+                            after[sym] = opened      # décidé après l'ouverture : exécution à la séance suivante
                 st["pending"] = {"targets": decision.targets, "reason": decision.reason, "after": after,
                                  "created": now.isoformat(timespec="seconds"),
                                  "created_bar": max(after.values()) if after else today}

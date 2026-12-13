@@ -194,3 +194,32 @@ def test_page_is_self_contained_and_data_cannot_escape(tmp_path, monkeypatch):
     block = re.search(r'<script id="sorel-data" type="application/json">(.*?)</script>', page, re.S).group(1)
     assert json.loads(block) == payload
     assert json.loads((site / "data" / "dashboard.json").read_text(encoding="utf-8")) == payload
+
+
+def test_ai_retries_after_outage_on_same_bar(full_bars, monkeypatch):
+    """Clés absentes au 1er passage, ajoutées ensuite : le gérant IA réessaie dès l'exécution suivante."""
+    from sorel import ai_manager
+    monkeypatch.setattr(ai_manager, "headlines", lambda: [])
+    calls = []
+    answers = [(None, None), ({"weights": {"GLD": 0.25}, "conviction": 55, "summary": "Prudence."}, "mock")]
+    monkeypatch.setattr(ai_manager.llm, "ask_json", lambda s, p: (calls.append(1), answers[min(len(calls) - 1, 1)])[1])
+    state = new_state(datetime(2026, 12, 13, tzinfo=timezone.utc))
+    first = run_day(state, market_at(full_bars, "2026-12-13", minute=15), decide_ai=ai_manager.decide)
+    assert any(j["kind"] == "alerte" and j["strategy"] == "ia" for j in first.journal)
+    run_day(state, market_at(full_bars, "2026-12-13", minute=40), decide_ai=ai_manager.decide)
+    assert state["strategies"]["ia"]["pending"]["targets"] == {"GLD": 0.25}
+    run_day(state, market_at(full_bars, "2026-12-13", minute=50), decide_ai=ai_manager.decide)
+    assert len(calls) == 2  # une fois la décision prise, pas de nouvel appel sur la même séance
+
+
+def test_order_decided_during_session_waits_for_next_open(full_bars):
+    """Ordre décidé pendant la séance (11 h à New York) : exécuté à l'ouverture suivante, jamais à une ouverture déjà passée."""
+    state = new_state(datetime(2026, 12, 14, tzinfo=timezone.utc))
+    run_day(state, market_at(full_bars, "2026-12-14", hour=16, minute=0))
+    assert state["strategies"]["sp500"]["pending"]["after"]["SPY"] == "2026-12-14"
+    res = run_day(state, market_at(full_bars, "2026-12-14"))
+    assert not [f for f in res.fills if f.symbol == "SPY"]
+    res = run_day(state, market_at(full_bars, "2026-12-15"))
+    spy = [f for f in res.fills if f.symbol == "SPY" and f.strategy == "sp500"]
+    assert spy and spy[0].date == "2026-12-15"
+    assert spy[0].market_price == pytest.approx(full_bars["SPY"].loc["2026-12-15", "Open"])

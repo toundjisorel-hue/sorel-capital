@@ -76,11 +76,11 @@ def market_table(market: Market) -> str:
 
 
 def should_decide(state: dict, bar_date: str) -> bool:
-    if state.get("last_eval_bar") == bar_date:
-        return False
     last = state.get("last_decision")
     if not last:
-        return True
+        return True  # aucune décision encore : on réessaie à chaque exécution
+    if state.get("last_eval_bar") == bar_date:
+        return False
     d = datetime.fromisoformat(bar_date)
     return d.weekday() == 4 or (d - datetime.fromisoformat(last)).days >= 7
 
@@ -146,7 +146,6 @@ def decide(state: dict, market: Market, weights: dict) -> Decision | None:
     bar_date = last.strftime("%Y-%m-%d")
     if not should_decide(state, bar_date):
         return None
-    state["last_eval_bar"] = bar_date
     book = state.get("book", {})
     equity = float(book.get("cash", config.CAPITAL)) + sum(
         p["qty"] * (market.live_price(s)[0] or p["avg_cost"]) for s, p in book.get("positions", {}).items())
@@ -161,6 +160,7 @@ def decide(state: dict, market: Market, weights: dict) -> Decision | None:
     alloc = ", ".join(f"{s} {v * 100:.0f} %" for s, v in sorted(targets.items(), key=lambda x: -x[1])) or "aucune ligne"
     reason = (f"{summary} Portefeuille visé : {alloc} ; liquidités {max(0, 1 - invested) * 100:.0f} %."
               f" (Conviction {conviction}/100, modèle {model}, {len(news)} titres lus.)")
+    state["last_eval_bar"] = bar_date  # marqué seulement quand un modèle a vraiment répondu
     state["last_decision"] = bar_date
     state["ai_last"] = {"date": bar_date, "model": model, "conviction": conviction, "summary": summary,
                         "per_asset": raw.get("per_asset", {}), "main_risk": raw.get("main_risk"),

@@ -1,0 +1,131 @@
+{
+ "created": "2026-12-13T21:15:36+00:00",
+ "last_run": "2026-12-13T21:15:36+00:00",
+ "runs": 1,
+ "season": {
+  "end": "2027-02-14",
+  "name": "Saison 1",
+  "start": "2026-12-14"
+ },
+ "strategies": {
+  "bitcoin": {
+   "book": {
+    "cash": 5000.0,
+    "dividends": 0.0,
+    "fees": 0.0,
+    "losses": 0,
+    "positions": {},
+    "realized": 0.0,
+    "wins": 0
+   },
+   "in_trend": false,
+   "last_decision": "2026-12-12",
+   "last_div_check": "2026-12-13",
+   "last_eval_bar": "2026-12-12",
+   "pending": null
+  },
+  "ia": {
+   "book": {
+    "cash": 5000.0,
+    "dividends": 0.0,
+    "fees": 0.0,
+    "losses": 0,
+    "positions": {},
+    "realized": 0.0,
+    "wins": 0
+   },
+   "last_div_check": "2026-12-13",
+   "last_eval_bar": "2026-12-11",
+   "pending": null
+  },
+  "momentum": {
+   "book": {
+    "cash": 5000.0,
+    "dividends": 0.0,
+    "fees": 0.0,
+    "losses": 0,
+    "positions": {},
+    "realized": 0.0,
+    "wins": 0
+   },
+   "holding": "EFA",
+   "last_decision": "2026-12-11",
+   "last_div_check": "2026-12-13",
+   "last_eval_bar": "2026-12-11",
+   "last_month": "2026-12",
+   "pending": {
+    "after": {
+     "EFA": "2026-12-11"
+    },
+    "created": "2026-12-13T21:15:36+00:00",
+    "created_bar": "2026-12-11",
+    "reason": "Actions US +3,7 % sur 12 mois, actions monde +5,6 %, quasi-cash +1,9 % : les actions battent le cash → 100 % Actions monde (EFA).",
+    "targets": {
+     "EFA": 1.0
+    }
+   }
+  },
+  "sp500": {
+   "book": {
+    "cash": 5000.0,
+    "dividends": 0.0,
+    "fees": 0.0,
+    "losses": 0,
+    "positions": {},
+    "realized": 0.0,
+    "wins": 0
+   },
+   "last_decision": "2026-12-11",
+   "last_div_check": "2026-12-13",
+   "last_eval_bar": "2026-12-11",
+   "pending": {
+    "after": {
+     "SPY": "2026-12-11"
+    },
+    "created": "2026-12-13T21:15:36+00:00",
+    "created_bar": "2026-12-11",
+    "reason": "Achat unique du S&P 500, gardé toute la saison : la référence à battre.",
+    "targets": {
+     "SPY": 1.0
+    }
+   }
+  },
+  "tendance": {
+   "book": {
+    "cash": 5000.0,
+    "dividends": 0.0,
+    "fees": 0.0,
+    "losses": 0,
+    "positions": {},
+    "realized": 0.0,
+    "wins": 0
+   },
+   "last_decision": "2026-12-11",
+   "last_div_check": "2026-12-13",
+   "last_eval_bar": "2026-12-11",
+   "last_month": "2026-12",
+   "pending": {
+    "after": {
+     "SHY": "2026-12-11"
+    },
+    "created": "2026-12-13T21:15:36+00:00",
+    "created_bar": "2026-12-11",
+    "reason": "Démarrage : aucun des 8 actifs n'est au-dessus de sa moyenne 200 jours. 100 % en quasi-cash (SHY) en attendant le retour d'une tendance haussière.",
+    "targets": {
+     "SHY": 1.0
+    }
+   },
+   "signal_state": {
+    "DBC": false,
+    "EEM": false,
+    "EFA": false,
+    "GLD": false,
+    "IEF": false,
+    "SPY": false,
+    "TLT": false,
+    "VNQ": false
+   }
+  }
+ },
+ "version": 2
+}

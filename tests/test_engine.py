@@ -150,3 +150,23 @@ def test_dashboard_payload(full_bars):
     assert p["season"]["day"] == 18 and p["trades"] and p["journal"]
     for s in p["strategies"]:
         assert s["equity"] == pytest.approx(s["cash"] + s["invested"], rel=1e-6)
+
+
+def test_second_run_same_day_repeats_nothing(full_bars):
+    """Lancement manuel puis exécution planifiée le même soir : mêmes ordres, aucune note en double."""
+    from sorel import dashboard, store
+    state = new_state(datetime(2026, 12, 13, tzinfo=timezone.utc))
+    pendings = []
+    for minute in (15, 40):
+        m = market_at(full_bars, "2026-12-13", minute=minute)
+        res = run_day(state, m)
+        store.append_jsonl(store.JOURNAL, store.unseen_journal(res.journal))
+        pendings.append({sid: (st["pending"] or {}).get("targets") for sid, st in state["strategies"].items()})
+        assert not res.fills
+    assert pendings[0] == pendings[1]
+    keys = [(r["date"], r["strategy"], r["kind"], r["text"]) for r in store.read_jsonl(store.JOURNAL)]
+    assert keys and len(keys) == len(set(keys))
+    shown = [(j["date"], j["strategy"], j["kind"], j["text"]) for j in dashboard.build(state, m)["journal"]]
+    assert len(shown) == len(set(shown))
+    twice = [{"date": "2026-12-13", "strategy": "ia", "kind": "alerte", "text": "x"}] * 2
+    assert len(store.dedupe_journal(twice)) == 1

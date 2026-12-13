@@ -101,3 +101,24 @@ def read_jsonl(name: str, last: int | None = None) -> list[dict]:
         except json.JSONDecodeError:
             continue
     return out
+
+
+def _journal_key(j: dict) -> tuple:
+    return (j.get("date"), j.get("strategy"), j.get("kind"), j.get("text"))
+
+
+def dedupe_journal(entries: list[dict]) -> list[dict]:
+    """Retire les notes répétées à l'identique le même jour (garde la première)."""
+    seen, out = set(), []
+    for j in entries:
+        key = _journal_key(j)
+        if key not in seen:
+            seen.add(key)
+            out.append(j)
+    return out
+
+
+def unseen_journal(entries: list[dict]) -> list[dict]:
+    """Notes absentes du journal : une 2e exécution le même jour ne répète pas les mêmes décisions."""
+    known = {_journal_key(j) for j in read_jsonl(JOURNAL, last=500)}
+    return [j for j in dedupe_journal(entries) if _journal_key(j) not in known]

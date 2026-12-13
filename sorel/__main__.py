@@ -65,7 +65,7 @@ def cmd_run(args) -> int:
     store.save_state(state)
     store.append_trades(res.fills, ts)
     store.upsert_equity(res.equity_rows)
-    store.append_jsonl(store.JOURNAL, res.journal)
+    store.append_jsonl(store.JOURNAL, store.unseen_journal(res.journal))
     alerts = [j["text"] for j in res.journal if j["kind"] == "alerte"]
     errors += alerts
     store.append_jsonl(store.RUNS, [{"ts": ts, "ok": not errors, "orders": sum(f.side != "DIVIDENDE" for f in res.fills),

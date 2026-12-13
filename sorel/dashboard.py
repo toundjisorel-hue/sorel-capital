@@ -81,7 +81,7 @@ def build(state: dict, market: Market, errors: list[str] | None = None) -> dict:
     prices = latest_prices(market)
     eq = store.read_equity()
     trades = store.read_trades()
-    journal = store.read_jsonl(store.JOURNAL, last=200)
+    journal = store.dedupe_journal(store.read_jsonl(store.JOURNAL, last=200))
     runs = store.read_jsonl(store.RUNS, last=90)
     bt_path = Path(os.environ.get("SOREL_DATA_DIR", config.DATA_DIR)) / "backtest.json"
     backtest = json.loads(bt_path.read_text(encoding="utf-8")) if bt_path.exists() else {}

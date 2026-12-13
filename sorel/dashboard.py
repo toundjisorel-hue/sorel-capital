@@ -1,4 +1,4 @@
-"""Construit site/data/dashboard.json, la seule source du dashboard (aucun calcul côté navigateur)."""
+"""Construit les données du dashboard (aucun calcul côté navigateur) et la page autonome site/index.html."""
 from __future__ import annotations
 
 import json
@@ -194,5 +194,28 @@ def build(state: dict, market: Market, errors: list[str] | None = None) -> dict:
 def write(payload: dict):
     out = Path(os.environ.get("SOREL_SITE_DATA", config.SITE_DATA))
     out.mkdir(parents=True, exist_ok=True)
-    (out / "dashboard.json").write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
-                                        encoding="utf-8")
+    data = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+    (out / "dashboard.json").write_text(data, encoding="utf-8")
+    build_page(out.parent, data)
+
+
+def build_page(site: Path, data: str) -> bool:
+    """Assemble une page unique : styles, script et données intégrés.
+
+    Elle s'affiche entière même quand le réseau du téléphone perd des fichiers en route ;
+    seule la bibliothèque de graphiques reste à part, avec un tableau de secours.
+    """
+    tpl = site / "index.template.html"
+    if not tpl.exists():
+        return False
+    css = (site / "styles.css").read_text(encoding="utf-8")
+    js = (site / "app.js").read_text(encoding="utf-8").replace("</script", "<\\/script")
+    safe = data.replace("<", "\\u003c")   # aucun « < » dans le bloc de données : impossible d'en sortir
+    page = (tpl.read_text(encoding="utf-8")
+            .replace("<!--SOREL:CSS-->", "<style>\n" + css + "\n</style>", 1)
+            .replace("<!--SOREL:APP-->", "<script>\n" + js + "\n</script>", 1)
+            .replace("<!--SOREL:DATA-->", safe, 1))
+    tmp = site / "index.html.tmp"
+    tmp.write_text(page, encoding="utf-8")
+    os.replace(tmp, site / "index.html")
+    return True

@@ -170,3 +170,27 @@ def test_second_run_same_day_repeats_nothing(full_bars):
     assert len(shown) == len(set(shown))
     twice = [{"date": "2026-12-13", "strategy": "ia", "kind": "alerte", "text": "x"}] * 2
     assert len(store.dedupe_journal(twice)) == 1
+
+
+def test_page_is_self_contained_and_data_cannot_escape(tmp_path, monkeypatch):
+    """La page publiée embarque styles, script et données ; un texte piégé ne peut pas sortir du bloc de données."""
+    import json
+    import re
+    import shutil
+    from pathlib import Path
+    from sorel import dashboard
+    site = tmp_path / "site"
+    (site / "data").mkdir(parents=True)
+    root = Path(__file__).resolve().parents[1] / "site"
+    for name in ("index.template.html", "styles.css", "app.js"):
+        shutil.copy(root / name, site / name)
+    monkeypatch.setenv("SOREL_SITE_DATA", str(site / "data"))
+    payload = {"season": {"name": "Saison 1"}, "generated_at": "2026-12-13T21:15:36+00:00",
+               "journal": [{"text": "</script><script>alert(1)</script> <!-- x"}]}
+    dashboard.write(payload)
+    page = (site / "index.html").read_text(encoding="utf-8")
+    assert "<style>" in page and 'href="styles.css"' not in page and 'src="app.js"' not in page
+    assert "<!--SOREL:" not in page and "alert(1)</script>" not in page
+    block = re.search(r'<script id="sorel-data" type="application/json">(.*?)</script>', page, re.S).group(1)
+    assert json.loads(block) == payload
+    assert json.loads((site / "data" / "dashboard.json").read_text(encoding="utf-8")) == payload

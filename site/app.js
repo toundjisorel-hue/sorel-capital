@@ -501,26 +501,45 @@ function chrome() {
   const repo = DATA && DATA.settings.repo_url;
   if (repo) tb.append(h("a", { class: "fab", href: `${repo}/actions/workflows/sorel.yml`, target: "_blank", rel: "noopener", title: "Lancer une exécution maintenant (GitHub)" }, "+"));
 }
-async function load() {
-  try {
-    const r = await fetch(`data/dashboard.json?t=${Date.now()}`, { cache: "no-store" });
-    if (!r.ok) throw new Error(r.status);
-    DATA = await r.json();
-  } catch (e) {
-    document.getElementById("view").replaceChildren(h("div", { class: "card static empty" }, "Données indisponibles pour le moment. La prochaine exécution les publiera."));
-    return;
-  }
+function embedded() {
+  // Les données sont intégrées dans la page à chaque exécution : elle s'affiche même si le réseau est instable.
+  const el = document.getElementById("sorel-data");
+  if (!el) return null;
+  try { return JSON.parse(el.textContent); } catch (e) { return null; }
+}
+function show() {
   chrome();
   document.getElementById("seasonLabel").textContent = `${DATA.season.name} · simulation sur le marché réel`;
   document.getElementById("updated").textContent = `Mis à jour ${timeFr(DATA.generated_at)}`;
   document.getElementById("statusDot").classList.toggle("bad", !DATA.health.ok);
   render();
 }
+async function load() {
+  // Cherche une version plus récente ; en cas d'échec, la page garde ce qu'elle affiche déjà.
+  let fresh = null;
+  try {
+    const r = await fetch(`data/dashboard.json?t=${Date.now()}`, { cache: "no-store" });
+    if (r.ok) fresh = await r.json();
+  } catch (e) { fresh = null; }
+  if (fresh && fresh.season && (!DATA || fresh.generated_at > DATA.generated_at)) { DATA = fresh; show(); return; }
+  if (!DATA) {
+    document.getElementById("view").replaceChildren(h("div", { class: "card static empty" },
+      h("p", {}, "Connexion impossible pour le moment : les données n'ont pas pu être chargées."),
+      h("button", { class: "linkbtn", type: "button", onclick: () => load() }, "Réessayer")));
+  }
+}
+function start() {
+  DATA = embedded();
+  if (DATA && DATA.season) show(); else DATA = null;
+  load();
+}
 document.getElementById("search").addEventListener("input", (e) => {
   ui.query = e.target.value;
+  if (!DATA) return;
   if (["vue", "classement", "strategie", "sante"].includes(route().name) && ui.query.length > 1) location.hash = "#/journal";
   else render();
 });
-window.addEventListener("hashchange", render);
+window.addEventListener("hashchange", () => { if (DATA) render(); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
-load();
+// Démarrage après le chargement de la bibliothèque de graphiques (script « defer »).
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();

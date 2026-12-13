@@ -7,9 +7,333 @@
   <meta name="description" content="Sorel Capital — championnat de stratégies en simulation sur le marché réel.">
   <title>Sorel Capital — Console</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%233d7bff'/%3E%3Cstop offset='.55' stop-color='%237c4dff'/%3E%3Cstop offset='1' stop-color='%23ff7a3d'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Ctext x='32' y='42' font-family='Arial' font-weight='800' font-size='26' text-anchor='middle' fill='white'%3ESC%3C/text%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css">
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js" defer></script>
-  <script src="app.js" defer></script>
+  <style>
+/* Sorel Capital — console. Verre dépoli sombre, cartes arrondies, jauges. */
+:root {
+  --bg: #070b16;
+  --glass: rgba(30, 37, 56, 0.55);
+  --glass-2: rgba(255, 255, 255, 0.055);
+  --glass-3: rgba(255, 255, 255, 0.09);
+  --stroke: rgba(255, 255, 255, 0.10);
+  --stroke-2: rgba(255, 255, 255, 0.16);
+  --text: #f1f3f8;
+  --text-2: rgba(241, 243, 248, 0.64);
+  --text-3: rgba(241, 243, 248, 0.42);
+  --accent: #3d7bff;
+  --accent-2: #5b8cff;
+  --up: #34d399;
+  --down: #f87171;
+  --warn: #fbbf24;
+  --ref: #9c9c9c;
+  --radius: 26px;
+  --radius-sm: 18px;
+  --shadow: 0 30px 80px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --font: "Inter", ui-sans-serif, -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text); font-family: var(--font);
+  -webkit-font-smoothing: antialiased; font-feature-settings: "tnum" 1, "cv11" 1; }
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; }
+
+/* ---------- fond : lumière diffuse floutée derrière la fenêtre ---------- */
+.backdrop { position: fixed; inset: 0; overflow: hidden; z-index: 0;
+  background: radial-gradient(1200px 700px at 70% -10%, #1b2a55 0%, transparent 60%),
+              radial-gradient(900px 600px at -10% 110%, #2a1840 0%, transparent 60%),
+              linear-gradient(180deg, #0a0f1f, #06080f); }
+.blob { position: absolute; border-radius: 50%; filter: blur(90px); opacity: .55; animation: float 22s ease-in-out infinite; }
+.b1 { width: 520px; height: 520px; left: 8%; top: 18%; background: #1e4fd6; }
+.b2 { width: 460px; height: 460px; right: 6%; top: 40%; background: #0f8f7a; animation-delay: -7s; opacity: .35; }
+.b3 { width: 380px; height: 380px; left: 42%; bottom: -8%; background: #b4541c; animation-delay: -13s; opacity: .28; }
+@keyframes float { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(40px, -30px) scale(1.08); } }
+@media (prefers-reduced-motion: reduce) { .blob { animation: none; } * { transition: none !important; } }
+
+/* ---------- rail de navigation (pilule flottante) ---------- */
+.rail { position: fixed; left: 22px; top: 50%; transform: translateY(-50%); z-index: 5; display: flex; flex-direction: column;
+  gap: 8px; padding: 10px; border-radius: 40px; background: var(--glass); border: 1px solid var(--stroke);
+  backdrop-filter: blur(24px) saturate(140%); -webkit-backdrop-filter: blur(24px) saturate(140%); box-shadow: var(--shadow); }
+.rail a { position: relative; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
+  color: var(--text-2); transition: background .2s, color .2s, transform .2s; }
+.rail a:hover { background: var(--glass-3); color: var(--text); }
+.rail a.active { background: var(--accent); color: #fff; box-shadow: 0 8px 24px rgba(61, 123, 255, .45); }
+.rail a .tip { position: absolute; left: 56px; white-space: nowrap; padding: 6px 10px; border-radius: 10px; font-size: 12px;
+  background: rgba(10, 14, 26, .92); border: 1px solid var(--stroke); opacity: 0; pointer-events: none; transform: translateX(-4px);
+  transition: opacity .15s, transform .15s; }
+.rail a:hover .tip, .rail a:focus-visible .tip { opacity: 1; transform: none; }
+.rail svg, .tabbar svg { width: 20px; height: 20px; }
+
+/* ---------- fenêtre principale ---------- */
+.window { position: relative; z-index: 2; margin: 28px 28px 28px 100px; min-height: calc(100vh - 56px); padding: 18px 22px 96px;
+  border-radius: 34px; background: rgba(22, 27, 43, 0.48); border: 1px solid var(--stroke);
+  backdrop-filter: blur(30px) saturate(150%); -webkit-backdrop-filter: blur(30px) saturate(150%); box-shadow: var(--shadow); }
+.topbar { display: grid; grid-template-columns: 1fr minmax(240px, 460px) 1fr; align-items: center; gap: 16px; margin-bottom: 18px; }
+.brand { display: flex; align-items: center; gap: 12px; }
+.logo { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; font-weight: 800; letter-spacing: -.5px;
+  background: linear-gradient(135deg, #3d7bff, #7c4dff 55%, #ff7a3d); box-shadow: 0 10px 30px rgba(61, 123, 255, .35); }
+.brand strong { display: block; font-size: 16px; letter-spacing: -.2px; }
+.brand small { color: var(--text-2); font-size: 12px; }
+.search { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 999px; background: var(--glass-2);
+  border: 1px solid var(--stroke); }
+.search input { flex: 1; background: none; border: 0; outline: none; color: var(--text); font: inherit; font-size: 14px; min-width: 0; }
+.search input::placeholder { color: var(--text-3); }
+.orb { width: 22px; height: 22px; border-radius: 50%; flex: none;
+  background: conic-gradient(from 200deg, #3d7bff, #7c4dff, #ff5ea8, #ffb03d, #3dd6c6, #3d7bff); filter: saturate(1.2);
+  box-shadow: 0 0 18px rgba(124, 77, 255, .6); animation: spin 9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.me { justify-self: end; display: flex; align-items: center; gap: 10px; color: var(--text-2); font-size: 13px; }
+.avatar { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; color: #fff;
+  background: linear-gradient(135deg, #ff5e7e, #ff9b3d); box-shadow: 0 0 0 3px rgba(255, 255, 255, .08); }
+.hi strong { color: var(--text); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--up); box-shadow: 0 0 10px var(--up); }
+.dot.bad { background: var(--down); box-shadow: 0 0 10px var(--down); }
+
+/* ---------- grille et cartes ---------- */
+.grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
+.card { position: relative; padding: 18px 20px; border-radius: var(--radius); background: var(--glass-2); border: 1px solid var(--stroke);
+  transition: transform .25s cubic-bezier(.2, .8, .2, 1), background .25s, border-color .25s; min-width: 0; }
+.card:hover { transform: translateY(-4px); background: rgba(255, 255, 255, .07); border-color: var(--stroke-2); }
+.card.static:hover { transform: none; }
+.span-3 { grid-column: span 3; } .span-4 { grid-column: span 4; } .span-5 { grid-column: span 5; } .span-6 { grid-column: span 6; }
+.span-7 { grid-column: span 7; } .span-8 { grid-column: span 8; } .span-12 { grid-column: span 12; }
+.card h2 { margin: 0; font-size: 15px; font-weight: 650; letter-spacing: -.1px; }
+.card .sub { margin-top: 2px; color: var(--text-3); font-size: 12px; }
+.card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+.muted { color: var(--text-2); } .faint { color: var(--text-3); }
+.big { font-size: 34px; font-weight: 750; letter-spacing: -1px; line-height: 1.05; }
+.huge { font-size: 46px; font-weight: 780; letter-spacing: -1.6px; line-height: 1; }
+.num { font-variant-numeric: tabular-nums; }
+.up { color: var(--up); } .down { color: var(--down); } .flat { color: var(--text-2); }
+
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
+  background: var(--glass-3); border: 1px solid var(--stroke); white-space: nowrap; }
+.chip.up { background: rgba(52, 211, 153, .12); border-color: rgba(52, 211, 153, .25); }
+.chip.down { background: rgba(248, 113, 113, .12); border-color: rgba(248, 113, 113, .25); }
+.chip.warn { color: var(--warn); background: rgba(251, 191, 36, .1); border-color: rgba(251, 191, 36, .25); }
+.chip.blue { color: #cfe0ff; background: rgba(61, 123, 255, .18); border-color: rgba(61, 123, 255, .35); }
+
+.toggle { width: 46px; height: 28px; border-radius: 999px; background: var(--accent); position: relative; flex: none;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .15); }
+.toggle::after { content: ""; position: absolute; top: 3px; right: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .3); }
+.toggle.off { background: rgba(255, 255, 255, .14); }
+.toggle.off::after { right: auto; left: 3px; }
+
+/* tuiles rapides */
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; }
+.tile { padding: 12px; border-radius: 16px; background: var(--glass-2); border: 1px solid var(--stroke); text-align: center; }
+.tile.primary { background: linear-gradient(160deg, #4f86ff, #2f5fe0); border-color: transparent; box-shadow: 0 12px 30px rgba(61, 123, 255, .35); }
+.tile b { display: block; font-size: 18px; letter-spacing: -.3px; }
+.tile span { font-size: 11px; color: var(--text-2); }
+.tile.primary span { color: rgba(255, 255, 255, .8); }
+
+/* jauge principale */
+.gauge-wrap { position: relative; display: grid; place-items: center; margin-top: 4px; }
+.gauge-center { position: absolute; top: 62%; left: 50%; transform: translate(-50%, -50%); text-align: center; width: 64%; }
+.gauge-center .huge { font-size: 36px; letter-spacing: -1.2px; }
+.gauge-center .label { margin-bottom: 4px; }
+.gauge-center .label { font-size: 10px; letter-spacing: 1.6px; text-transform: uppercase; color: var(--text-3); }
+.gauge-ends { display: flex; justify-content: space-between; color: var(--text-3); font-size: 11px; padding: 0 9%; margin-top: -6px; }
+
+/* carte « lecteur » du leader */
+.player { display: grid; grid-template-columns: 150px 1fr 30px; gap: 18px; align-items: center; }
+.cover { width: 150px; height: 150px; border-radius: 22px; position: relative; display: grid; place-items: center; overflow: hidden;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, .35); }
+.cover::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 30% 20%, rgba(255, 255, 255, .35), transparent 55%); }
+.cover strong { position: relative; font-size: 44px; font-weight: 800; letter-spacing: -1px; }
+.cover small { position: absolute; left: 12px; bottom: 10px; font-size: 10px; letter-spacing: 1.4px; text-transform: uppercase;
+  background: rgba(0, 0, 0, .35); padding: 3px 8px; border-radius: 8px; }
+.controls { display: flex; align-items: center; gap: 14px; margin-top: 14px; }
+.ctl { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; border: 0; background: transparent; cursor: pointer;
+  color: var(--text-2); }
+.ctl:hover { color: var(--text); background: var(--glass-3); }
+.ctl.main { width: 46px; height: 46px; background: #fff; color: #111; box-shadow: 0 8px 22px rgba(0, 0, 0, .35); }
+.vslider { height: 150px; width: 6px; border-radius: 6px; background: rgba(255, 255, 255, .12); position: relative; justify-self: center; }
+.vslider i { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 6px; background: #fff; }
+.vslider b { position: absolute; left: 50%; width: 16px; height: 16px; border-radius: 50%; background: #fff; transform: translate(-50%, 50%);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .4); }
+.vslider span { position: absolute; bottom: -22px; left: 50%; transform: translateX(-50%); font-size: 10px; color: var(--text-3); white-space: nowrap; }
+
+/* classement */
+.board { display: flex; flex-direction: column; gap: 12px; }
+.row { display: grid; grid-template-columns: 18px 30px minmax(110px, 1.2fr) 2fr 70px; align-items: center; gap: 12px; }
+.row .rank { color: var(--text-3); font-size: 12px; text-align: right; }
+.mono { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 750; color: #fff; }
+.row .name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bar { position: relative; height: 8px; border-radius: 8px; background: rgba(255, 255, 255, .07); }
+.bar .zero { position: absolute; left: 50%; top: -4px; bottom: -4px; width: 1px; background: rgba(255, 255, 255, .3); }
+.bar i { position: absolute; top: 0; bottom: 0; border-radius: 8px; }
+.row .val { text-align: right; font-weight: 650; font-size: 13px; }
+.row.ref .name { color: var(--text-2); font-style: italic; }
+.row.ref .bar i { background: repeating-linear-gradient(90deg, var(--ref) 0 6px, transparent 6px 10px) !important; }
+
+/* petites tuiles d'état */
+.minis { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.mini { padding: 16px; border-radius: var(--radius); background: var(--glass-2); border: 1px solid var(--stroke); min-height: 150px;
+  display: flex; flex-direction: column; justify-content: space-between; transition: transform .25s; }
+.mini:hover { transform: translateY(-4px); }
+.mini.good { background: linear-gradient(160deg, #22b35e, #138a43); border-color: transparent; box-shadow: 0 14px 34px rgba(19, 138, 67, .35); }
+.mini.bad { background: linear-gradient(160deg, #a8323a, #6e1f2a); border-color: transparent; }
+.mini.mid { background: linear-gradient(160deg, #9a6a12, #6d4a0d); border-color: transparent; }
+.mini.blue { background: linear-gradient(160deg, #4f86ff, #2f5fe0); border-color: transparent; box-shadow: 0 14px 34px rgba(61, 123, 255, .3); }
+.mini h3 { margin: 0; font-size: 14px; font-weight: 650; }
+.mini small { color: rgba(255, 255, 255, .72); font-size: 11px; }
+.mini .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.mini .icon { width: 54px; height: 54px; border-radius: 16px; display: grid; place-items: center; background: rgba(255, 255, 255, .16); margin: 8px 0; }
+.mini .icon svg { width: 28px; height: 28px; }
+
+/* graphiques */
+.chart-box { position: relative; height: 300px; }
+.chart-box.sm { height: 150px; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--text-2); }
+.legend i { display: inline-block; width: 18px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+.legend i.dash { background: repeating-linear-gradient(90deg, var(--ref) 0 5px, transparent 5px 8px); }
+.linkbtn { white-space: nowrap; border: 1px solid var(--stroke); background: var(--glass-2); padding: 6px 12px; border-radius: 999px; font-size: 12px; cursor: pointer; color: var(--text-2); }
+.linkbtn:hover { color: var(--text); background: var(--glass-3); }
+
+/* cartes stratégie (façon cartes profil) */
+.strat-card { display: flex; flex-direction: column; gap: 14px; }
+.strat-top { display: flex; align-items: center; gap: 12px; }
+.strat-top .mono { width: 42px; height: 42px; font-size: 13px; }
+.strat-top .who { flex: 1; min-width: 0; }
+.strat-top .who b { display: block; font-size: 14px; }
+.strat-top .who small { color: var(--text-3); font-size: 12px; }
+.ring-wrap { display: grid; place-items: center; position: relative; }
+.ring-wrap .in { position: absolute; text-align: center; }
+.ring-wrap .in b { display: block; font-size: 20px; letter-spacing: -.5px; }
+.ring-wrap .in small { color: var(--text-3); font-size: 10px; letter-spacing: 1px; text-transform: uppercase; }
+.pills { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pill { padding: 8px; border-radius: 12px; background: rgba(255, 255, 255, .05); text-align: center; }
+.pill small { display: block; color: var(--text-3); font-size: 10px; margin-bottom: 2px; }
+.pill b { font-size: 13px; }
+.cta { display: block; text-align: center; padding: 10px; border-radius: 14px; background: rgba(255, 255, 255, .06); border: 1px solid var(--stroke);
+  font-size: 13px; font-weight: 600; color: var(--text-2); }
+.cta:hover { background: rgba(255, 255, 255, .1); color: var(--text); }
+.pitch { font-size: 12px; color: var(--text-2); line-height: 1.45; min-height: 34px; }
+
+/* tableaux */
+.table-wrap { overflow-x: auto; margin: 0 -4px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; font-weight: 600; color: var(--text-3); font-size: 11px; letter-spacing: .6px; text-transform: uppercase; padding: 8px 10px;
+  border-bottom: 1px solid var(--stroke); white-space: nowrap; }
+td { padding: 10px; border-bottom: 1px solid rgba(255, 255, 255, .05); white-space: nowrap; }
+td.wrap { white-space: normal; min-width: 240px; color: var(--text-2); font-size: 12px; }
+td.r, th.r { text-align: right; }
+tr:hover td { background: rgba(255, 255, 255, .025); }
+.side { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 8px; }
+.side.ACHAT { background: rgba(61, 123, 255, .18); color: #bcd3ff; }
+.side.VENTE { background: rgba(251, 191, 36, .14); color: #fde3a3; }
+.side.DIVIDENDE { background: rgba(52, 211, 153, .14); color: #b6f3da; }
+
+/* journal */
+.timeline { display: flex; flex-direction: column; gap: 4px; }
+.ev { display: grid; grid-template-columns: 74px 12px 1fr; gap: 12px; padding: 10px 6px; border-radius: 14px; }
+.ev:hover { background: rgba(255, 255, 255, .03); }
+.ev time { color: var(--text-3); font-size: 12px; padding-top: 2px; }
+.ev .pt { width: 10px; height: 10px; border-radius: 50%; margin-top: 5px; }
+.ev b { font-size: 13px; }
+.ev p { margin: 3px 0 0; color: var(--text-2); font-size: 13px; line-height: 1.45; }
+.ev .kind { font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--text-3); margin-left: 6px; }
+.ev.alerte p { color: #fcd9a0; }
+
+/* marché */
+.assets { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+.asset .px { font-size: 22px; font-weight: 700; letter-spacing: -.4px; }
+.asset .chg { display: flex; gap: 10px; font-size: 12px; margin-top: 4px; }
+
+/* filtres */
+.filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.filters button { border: 1px solid var(--stroke); background: var(--glass-2); color: var(--text-2); padding: 6px 12px; border-radius: 999px;
+  font-size: 12px; cursor: pointer; }
+.filters button.on { background: var(--accent); color: #fff; border-color: transparent; }
+
+/* fourchette attendue */
+.range { position: relative; height: 34px; margin: 18px 0 8px; }
+.range .track { position: absolute; top: 14px; left: 0; right: 0; height: 6px; border-radius: 6px; background: rgba(255, 255, 255, .08); }
+.range .band { position: absolute; top: 14px; height: 6px; border-radius: 6px; background: linear-gradient(90deg, rgba(248, 113, 113, .6), rgba(52, 211, 153, .6)); }
+.range .mark { position: absolute; top: 6px; width: 3px; height: 22px; border-radius: 3px; background: #fff; transform: translateX(-50%); }
+.range .lbl { position: absolute; top: 30px; font-size: 11px; color: var(--text-3); transform: translateX(-50%); white-space: nowrap; }
+
+.kv { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.kv div { padding: 12px; border-radius: 14px; background: rgba(255, 255, 255, .045); }
+.kv small { display: block; color: var(--text-3); font-size: 11px; margin-bottom: 4px; }
+.kv b { font-size: 16px; }
+.note { font-size: 12px; color: var(--text-2); line-height: 1.55; }
+.banner { display: flex; gap: 12px; align-items: center; padding: 12px 16px; border-radius: 16px; margin-bottom: 16px; font-size: 13px;
+  background: rgba(61, 123, 255, .12); border: 1px solid rgba(61, 123, 255, .3); color: #dbe6ff; }
+.banner.warn { background: rgba(251, 191, 36, .1); border-color: rgba(251, 191, 36, .3); color: #fde7b0; }
+.empty { padding: 26px; text-align: center; color: var(--text-3); font-size: 13px; }
+.section-title { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 6px 2px 14px; }
+.section-title h1 { margin: 0; font-size: 22px; letter-spacing: -.5px; }
+
+/* barre d'onglets du bas + bouton flottant */
+.tabbar { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px;
+  padding: 6px; border-radius: 999px; background: rgba(12, 16, 30, .6); border: 1px solid var(--stroke);
+  backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
+.tabbar a { display: flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: 999px; color: var(--text-2); font-size: 13px; font-weight: 600; }
+.tabbar a:hover { color: var(--text); }
+.tabbar a.active { color: #fff; background: rgba(255, 255, 255, .1); }
+.tabbar .fab { width: 44px; height: 44px; padding: 0; justify-content: center; background: var(--accent); color: #fff; margin-left: 6px;
+  box-shadow: 0 10px 26px rgba(61, 123, 255, .5); font-size: 24px; font-weight: 400; }
+.tabbar .tb-icon { display: none; }
+
+.skeleton { height: 220px; border-radius: var(--radius); background: linear-gradient(90deg, rgba(255,255,255,.03), rgba(255,255,255,.07), rgba(255,255,255,.03));
+  background-size: 200% 100%; animation: sk 1.4s infinite; }
+@keyframes sk { to { background-position: -200% 0; } }
+
+/* ---------- tablette ---------- */
+@media (max-width: 1180px) {
+  .span-5, .span-7, .span-4, .span-8 { grid-column: span 12; }
+  .span-3, .span-6 { grid-column: span 6; }
+}
+/* ---------- téléphone ---------- */
+@media (max-width: 760px) {
+  .rail { display: none; }
+  .window { margin: 0; border-radius: 0; min-height: 100vh; padding: 14px 12px 110px; border: 0; }
+  .topbar { grid-template-columns: 1fr auto; }
+  .search { grid-column: 1 / -1; order: 3; }
+  .me .hi, #updated { display: none; }
+  .grid { gap: 12px; }
+  .span-3, .span-6 { grid-column: span 12; }
+  .player { grid-template-columns: 96px 1fr; }
+  .cover { width: 96px; height: 96px; border-radius: 18px; }
+  .cover strong { font-size: 30px; }
+  .cover small { display: none; }
+  .player-spark { grid-column: 1 / -1; }
+  .vslider { display: none; }
+  .huge { font-size: 36px; }
+  .row { grid-template-columns: 14px 26px minmax(80px, 1fr) 1.2fr 58px; gap: 8px; }
+  .tabbar { position: fixed; bottom: max(10px, env(safe-area-inset-bottom)); width: calc(100% - 20px); justify-content: space-between; }
+  .tabbar a { flex-direction: column; gap: 2px; padding: 6px 8px; font-size: 10px; }
+  .tabbar .tb-icon { display: block; }
+  .tabbar .fab { width: 46px; height: 46px; flex: none; }
+  .minis { grid-template-columns: 1fr 1fr; gap: 12px; }
+  .card { padding: 16px; border-radius: 22px; }
+}
+
+.player-foot { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--stroke); }
+.player-foot .legend { margin-bottom: 6px; }
+.board-foot { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 18px; }
+.board-foot div { padding: 10px 12px; border-radius: 14px; background: rgba(255, 255, 255, .045); }
+.board-foot small { display: block; color: var(--text-3); font-size: 11px; }
+.board-foot b { font-size: 15px; }
+.nowrap { white-space: nowrap; }
+.row .val { white-space: nowrap; }
+@media (max-width: 760px) {
+  .card-head { flex-wrap: wrap; }
+  .legend { font-size: 11px; gap: 10px; }
+  .row { grid-template-columns: 14px 26px minmax(70px, 1fr) 1fr 66px; }
+  .row .val { font-size: 12px; }
+  .board-foot { grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+  .board-foot div { padding: 8px; }
+  .board-foot b { font-size: 13px; }
+}
+
+svg.ico { flex: none; width: 20px; height: 20px; }
+.banner svg.ico { width: 18px; height: 18px; }
+.mini .icon svg.ico { width: 28px; height: 28px; }
+
+</style>
+  <script src="vendor/chart.umd.min.js" defer></script>
 </head>
 <body>
   <div class="backdrop" aria-hidden="true"><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span></div>
@@ -38,5 +362,554 @@
 
     <footer class="tabbar" id="tabbar" aria-label="Raccourcis"></footer>
   </main>
+  <script id="sorel-data" type="application/json">{"generated_at":"2026-12-13T21:15:36+00:00","version":"2.0","season":{"name":"Saison 1","start":"2026-12-14","end":"2027-02-14","day":0,"days_total":62,"progress_pct":0.0,"status":"à venir"},"holding":{"name":"Sorel Capital","capital":20000.0,"equity":20000.0,"pnl":0.0,"pnl_pct":0.0,"realized_net":0.0,"unrealized":0.0,"fees":0.0,"positions":0,"orders":0,"exposure_pct":0.0,"series":[{"d":"2026-12-13","v":20000.0}],"max_dd_pct":0.0,"cur_dd_pct":0.0,"vol_pct":null,"sharpe":null,"best_day_pct":null,"worst_day_pct":null},"strategies":[{"id":"tendance","name":"Tendance 8 actifs","color":"#338ced","pitch":"8 classes d'actifs, chacune gardée seulement si son prix est au-dessus de sa moyenne 200 jours.","kind":"trend8","benchmark":false,"capital":5000.0,"equity":5000.0,"pnl":0.0,"pnl_pct":0.0,"cash":5000.0,"invested":0.0,"exposure_pct":0.0,"realized":0.0,"unrealized":0.0,"fees":0.0,"dividends":0.0,"realized_net":0.0,"orders":0,"closed":0,"win_rate_pct":null,"positions":[],"series":[{"d":"2026-12-13","v":5000.0}],"pending":{"targets":{"SHY":1.0},"reason":"Démarrage : aucun des 8 actifs n'est au-dessus de sa moyenne 200 jours. 100 % en quasi-cash (SHY) en attendant le retour d'une tendance haussière.","after":{"SHY":"2026-12-11"},"created":"2026-12-13T21:15:36+00:00","created_bar":"2026-12-11"},"last_decision":{"ts":"2026-12-13T21:15:36+00:00","date":"2026-12-13","strategy":"tendance","kind":"decision","text":"Démarrage : aucun des 8 actifs n'est au-dessus de sa moyenne 200 jours. 100 % en quasi-cash (SHY) en attendant le retour d'une tendance haussière."},"backtest":{"cagr_pct":4.8,"max_dd_pct":-9.3,"vol_pct":6.6,"sharpe":0.75,"x":1.45,"orders_per_year":57.6,"worst_year_pct":-6.5,"best_year_pct":10.3,"two_months":{"p10_pct":-2.0,"median_pct":0.8,"p90_pct":3.8,"positive_share_pct":63.0}},"max_dd_pct":0.0,"cur_dd_pct":0.0,"vol_pct":null,"sharpe":null,"best_day_pct":null,"worst_day_pct":null,"rank":1,"vs_benchmark_pct":0.0},{"id":"momentum","name":"Double momentum","color":"#c56be0","pitch":"Chaque mois : actions US ou monde si elles battent le cash sur 12 mois, sinon obligations.","kind":"gem","benchmark":false,"capital":5000.0,"equity":5000.0,"pnl":0.0,"pnl_pct":0.0,"cash":5000.0,"invested":0.0,"exposure_pct":0.0,"realized":0.0,"unrealized":0.0,"fees":0.0,"dividends":0.0,"realized_net":0.0,"orders":0,"closed":0,"win_rate_pct":null,"positions":[],"series":[{"d":"2026-12-13","v":5000.0}],"pending":{"targets":{"EFA":1.0},"reason":"Actions US +3,7 % sur 12 mois, actions monde +5,6 %, quasi-cash +1,9 % : les actions battent le cash → 100 % Actions monde (EFA).","after":{"EFA":"2026-12-11"},"created":"2026-12-13T21:15:36+00:00","created_bar":"2026-12-11"},"last_decision":{"ts":"2026-12-13T21:15:36+00:00","date":"2026-12-13","strategy":"momentum","kind":"decision","text":"Actions US +3,7 % sur 12 mois, actions monde +5,6 %, quasi-cash +1,9 % : les actions battent le cash → 100 % Actions monde (EFA)."},"backtest":{"cagr_pct":4.3,"max_dd_pct":-33.5,"vol_pct":17.7,"sharpe":0.33,"x":1.4,"orders_per_year":4.9,"worst_year_pct":-25.3,"best_year_pct":28.2,"two_months":{"p10_pct":-6.3,"median_pct":2.0,"p90_pct":7.6,"positive_share_pct":64.0}},"max_dd_pct":0.0,"cur_dd_pct":0.0,"vol_pct":null,"sharpe":null,"best_day_pct":null,"worst_day_pct":null,"rank":2,"vs_benchmark_pct":0.0},{"id":"bitcoin","name":"Bitcoin filtré","color":"#e76624","pitch":"100 % bitcoin quand il est au-dessus de sa moyenne 200 jours, sinon 100 % cash.","kind":"btc_trend","benchmark":false,"capital":5000.0,"equity":5000.0,"pnl":0.0,"pnl_pct":0.0,"cash":5000.0,"invested":0.0,"exposure_pct":0.0,"realized":0.0,"unrealized":0.0,"fees":0.0,"dividends":0.0,"realized_net":0.0,"orders":0,"closed":0,"win_rate_pct":null,"positions":[],"series":[{"d":"2026-12-13","v":5000.0}],"pending":null,"last_decision":{"ts":"2026-12-13T21:15:36+00:00","date":"2026-12-13","strategy":"bitcoin","kind":"decision","text":"Bitcoin à 47 602,06 $, -31,8 % par rapport à sa moyenne 200 jours (69 835,93 $) → 100 % liquidités, on attend le retour de la tendance."},"backtest":{"cagr_pct":32.5,"max_dd_pct":-52.5,"vol_pct":44.2,"sharpe":0.86,"x":9.34,"orders_per_year":4.3,"worst_year_pct":-13.1,"best_year_pct":174.9,"two_months":{"p10_pct":-17.9,"median_pct":0.0,"p90_pct":44.9,"positive_share_pct":44.0}},"max_dd_pct":0.0,"cur_dd_pct":0.0,"vol_pct":null,"sharpe":null,"best_day_pct":null,"worst_day_pct":null,"rank":3,"vs_benchmark_pct":0.0},{"id":"ia","name":"Gérant IA","color":"#00a888","pitch":"Un LLM lit le marché et l'actualité chaque semaine et compose son portefeuille (max 30 % par ligne).","kind":"ai","benchmark":false,"capital":5000.0,"equity":5000.0,"pnl":0.0,"pnl_pct":0.0,"cash":5000.0,"invested":0.0,"exposure_pct":0.0,"realized":0.0,"unrealized":0.0,"fees":0.0,"dividends":0.0,"realized_net":0.0,"orders":0,"closed":0,"win_rate_pct":null,"positions":[],"series":[{"d":"2026-12-13","v":5000.0}],"pending":null,"last_decision":null,"backtest":null,"max_dd_pct":0.0,"cur_dd_pct":0.0,"vol_pct":null,"sharpe":null,"best_day_pct":null,"worst_day_pct":null,"rank":4,"vs_benchmark_pct":0.0},{"id":"sp500","name":"S&P 500 (référence)","color":"#9c9c9c","pitch":"Achat-conservation de l'indice américain : la barre à battre.","kind":"buy_hold","benchmark":true,"capital":5000.0,"equity":5000.0,"pnl":0.0,"pnl_pct":0.0,"cash":5000.0,"invested":0.0,"exposure_pct":0.0,"realized":0.0,"unrealized":0.0,"fees":0.0,"dividends":0.0,"realized_net":0.0,"orders":0,"closed":0,"win_rate_pct":null,"positions":[],"series":[{"d":"2026-12-13","v":5000.0}],"pending":{"targets":{"SPY":1.0},"reason":"Achat unique du S&P 500, gardé toute la saison : la référence à battre.","after":{"SPY":"2026-12-11"},"created":"2026-12-13T21:15:36+00:00","created_bar":"2026-12-11"},"last_decision":{"ts":"2026-12-13T21:15:36+00:00","date":"2026-12-13","strategy":"sp500","kind":"decision","text":"Achat unique du S&P 500, gardé toute la saison : la référence à battre."},"backtest":{"cagr_pct":15.0,"max_dd_pct":-33.1,"vol_pct":18.5,"sharpe":0.85,"x":3.04,"orders_per_year":0.1,"worst_year_pct":-17.5,"best_year_pct":31.7,"two_months":{"p10_pct":-5.0,"median_pct":3.4,"p90_pct":8.5,"positive_share_pct":74.0}},"max_dd_pct":0.0,"cur_dd_pct":0.0,"vol_pct":null,"sharpe":null,"best_day_pct":null,"worst_day_pct":null,"vs_benchmark_pct":0.0}],"market":[{"symbol":"SPY","name":"Actions US (S&P 500)","short":"Actions US","market":"us","price":705.29,"date":"2026-12-11","chg_1d_pct":0.25,"chg_1m_pct":-7.18,"chg_12m_pct":3.68,"sma200":735.3368,"above_sma200":false,"spark":[733.24,728.99,746.77,744.78,747.71,751.71,749.17,754.81,743.29,748.28,738.18,739.09,729.46,747.03,771.33,768.56,773.03,772.49,776.34,767.45,762.6,763.47,766.08,769.35,761.78,773.17,765.96,757.83,760.88,754.05,761.69,773.38,767.18,765.61,762.63,769.64,779.09,773.93,778.1,769.6,763.25,769.05,763.96,765.37,772.31,755.72,754.35,733.0,752.69,759.81,754.37,732.44,715.87,722.29,716.7,732.92,738.86,728.08,724.36,703.5]},{"symbol":"EFA","name":"Actions pays développés hors US","short":"Actions monde","market":"us","price":98.44,"date":"2026-12-11","chg_1d_pct":-0.06,"chg_1m_pct":-5.94,"chg_12m_pct":5.57,"sma200":103.1216,"above_sma200":false,"spark":[102.26,102.54,103.88,104.37,104.16,103.92,103.24,104.65,103.33,104.06,102.9,103.91,103.37,105.58,107.32,107.36,108.01,108.5,108.64,107.27,107.35,108.03,108.27,107.72,106.49,108.21,107.76,105.66,105.85,105.02,104.97,106.5,104.5,105.04,103.89,103.96,104.22,102.7,103.05,102.75,103.55,103.69,103.15,102.91,103.68,103.37,103.08,102.7,104.96,104.66,104.17,101.35,98.78,98.76,99.18,100.43,101.86,101.56,101.55,98.5]},{"symbol":"EEM","name":"Actions pays émergents","short":"Émergents","market":"us","price":57.3,"date":"2026-12-11","chg_1d_pct":0.53,"chg_1m_pct":-7.64,"chg_12m_pct":5.94,"sma200":63.7073,"above_sma200":false,"spark":[67.25,67.19,68.41,65.7,65.72,66.78,64.5,65.57,63.29,65.34,64.6,63.62,61.07,64.09,66.0,65.02,65.17,66.46,66.61,65.34,66.62,66.11,67.17,67.14,66.77,67.47,68.83,67.0,65.99,65.72,67.03,69.1,67.25,67.2,66.79,67.67,68.27,66.1,66.15,64.39,62.85,63.32,61.72,61.82,63.52,61.04,61.1,58.05,61.03,62.04,60.92,58.27,56.75,57.83,56.4,59.76,59.96,59.13,58.42,57.0]},{"symbol":"IEF","name":"Obligations d'État US 7-10 ans","short":"Oblig. 7-10 ans","market":"us","price":91.73,"date":"2026-12-11","chg_1d_pct":0.23,"chg_1m_pct":1.21,"chg_12m_pct":-1.01,"sma200":93.1028,"above_sma200":false,"spark":[94.73,95.03,94.57,94.12,93.7,93.71,93.29,93.78,93.84,93.31,92.85,93.28,93.17,92.95,93.25,92.95,92.76,92.96,93.04,92.93,93.0,93.01,93.32,92.85,92.1,92.28,92.16,91.18,90.93,90.73,90.8,91.16,89.69,89.53,89.31,89.05,89.13,89.45,89.43,89.71,90.42,90.25,91.2,91.12,90.85,91.76,91.16,91.97,91.8,90.94,90.04,90.41,90.82,91.64,92.06,91.63,90.41,90.88,90.87,91.52]},{"symbol":"TLT","name":"Obligations d'État US 20 ans et plus","short":"Oblig. 20 ans+","market":"us","price":81.78,"date":"2026-12-11","chg_1d_pct":0.28,"chg_1m_pct":1.47,"chg_12m_pct":-2.99,"sma200":83.5492,"above_sma200":false,"spark":[87.38,87.36,86.42,85.51,84.55,84.49,83.97,84.24,84.52,83.66,83.17,83.75,82.85,82.25,82.82,82.52,82.06,82.11,82.04,81.66,82.34,82.56,83.3,82.88,81.87,82.07,82.2,80.78,80.93,80.88,81.25,81.75,79.42,78.62,77.78,77.48,77.28,77.87,78.05,78.89,80.05,80.13,81.74,81.68,80.99,81.84,81.11,81.93,81.96,80.92,79.38,79.55,80.35,81.69,82.24,81.51,79.8,80.51,80.38,81.55]},{"symbol":"GLD","name":"Or","short":"Or","market":"us","price":340.79,"date":"2026-12-11","chg_1d_pct":0.78,"chg_1m_pct":-6.68,"chg_12m_pct":-12.4,"sma200":396.9432,"above_sma200":false,"spark":[365.92,373.63,368.38,378.13,377.49,378.18,367.13,372.35,368.41,374.81,371.52,374.63,371.08,371.54,374.16,389.67,402.54,404.92,401.48,398.55,415.26,426.69,421.32,408.89,396.75,410.22,399.72,396.36,392.84,391.74,401.17,400.07,391.69,377.91,380.84,380.14,382.27,378.62,382.15,375.99,382.01,377.65,369.0,367.82,373.51,355.78,359.26,375.49,379.53,365.17,355.45,352.48,335.18,333.02,327.45,332.15,335.41,346.91,344.61,338.14]},{"symbol":"DBC","name":"Matières premières","short":"Matières premières","market":"us","price":28.73,"date":"2026-12-11","chg_1d_pct":-1.98,"chg_1m_pct":-6.84,"chg_12m_pct":28.34,"sma200":30.1045,"above_sma200":false,"spark":[26.45,26.57,26.66,26.57,27.35,27.58,28.33,28.79,28.98,29.57,30.31,29.01,29.42,29.45,28.31,28.86,29.93,30.11,30.0,30.48,31.11,30.94,30.5,30.79,31.93,31.96,32.4,33.62,33.15,33.16,32.93,32.44,33.18,32.49,32.32,32.54,32.69,32.91,33.33,33.31,33.74,33.57,33.57,33.78,33.79,33.61,32.44,31.47,30.98,30.84,30.79,30.19,29.62,29.11,29.27,29.37,30.2,29.76,29.54,29.31]},{"symbol":"VNQ","name":"Immobilier coté US","short":"Immobilier","market":"us","price":94.86,"date":"2026-12-11","chg_1d_pct":0.46,"chg_1m_pct":-2.23,"chg_12m_pct":10.42,"sma200":95.0709,"above_sma200":false,"spark":[97.01,98.67,96.43,98.02,98.4,97.09,97.83,97.86,100.02,99.52,98.69,100.54,100.66,98.95,98.92,98.04,97.11,97.31,98.83,97.62,98.6,99.1,98.61,97.24,96.3,96.66,95.93,94.12,94.33,93.48,92.91,93.62,91.17,90.59,89.63,89.5,89.93,89.35,91.36,90.35,91.76,92.28,92.65,93.17,91.79,93.94,95.01,96.23,97.3,97.02,96.47,94.89,93.47,93.67,95.66,95.15,95.42,96.64,95.93,94.43]},{"symbol":"SHY","name":"Trésor US 1-3 ans (quasi-liquidités)","short":"Quasi-cash","market":"us","price":81.43,"date":"2026-12-11","chg_1d_pct":0.14,"chg_1m_pct":0.46,"chg_12m_pct":1.87,"sma200":81.8905,"above_sma200":false,"spark":[82.07,82.19,82.11,81.94,81.86,81.91,81.79,82.0,81.99,81.89,81.77,81.87,81.99,82.0,81.87,81.8,81.86,81.92,82.0,82.02,82.02,82.0,82.05,81.89,81.59,81.71,81.66,81.42,81.34,81.24,81.24,81.32,81.09,81.11,81.2,81.05,81.13,81.2,81.17,81.17,81.36,81.3,81.52,81.48,81.47,81.7,81.4,81.67,81.59,81.31,81.17,81.32,81.38,81.57,81.64,81.53,81.11,81.24,81.24,81.32]},{"symbol":"BTC-USD","name":"Bitcoin","short":"Bitcoin","market":"crypto","price":47941.1406,"date":"2026-12-13","chg_1d_pct":0.71,"chg_1m_pct":-20.79,"chg_12m_pct":-29.26,"sma200":69835.9286,"above_sma200":false,"spark":[62818.6523,64680.7109,73032.7578,77083.4141,78964.4844,79027.4219,77830.2891,77667.5703,77403.625,81271.7422,79823.8672,79115.8516,78259.5234,77173.7969,76838.1562,75612.5078,76403.7734,81233.6797,86602.9141,84383.0078,84034.9219,84458.0859,83622.4297,84853.1016,84763.5781,85786.5938,83275.9297,82546.3203,83679.4688,83095.125,82141.4609,81382.1484,81853.5391,84011.9688,81074.1875,80024.0078,80805.0781,77775.1094,77434.75,76677.2969,80405.2891,75746.9297,74584.6484,73720.1172,71342.9688,64128.0508,64855.8438,62987.2656,58798.9805,61161.9102,59747.7656,60494.7109,59321.4219,59535.6602,58867.9922,45358.2891,46408.9492,47297.5195,46876.6289,47602.0625]}],"trades":[],"journal":[{"ts":"2026-12-13T21:15:36+00:00","date":"2026-12-13","strategy":"sp500","kind":"decision","text":"Achat unique du S&P 500, gardé toute la saison : la référence à battre.","strategy_name":"S&P 500 (référence)"},{"ts":"2026-12-13T21:15:36+00:00","date":"2026-12-13","strategy":"ia","kind":"alerte","text":"Gérant IA indisponible : aucun modèle n'a répondu (clés absentes, quota ou panne). Portefeuille inchangé, nouvel essai à la prochaine exécution.","strategy_name":"Gérant IA"},{"ts":"2026-12-13T21:15:36+00:00","date":"2026-12-13","strategy":"bitcoin","kind":"decision","text":"Bitcoin à 47 602,06 $, -31,8 % par rapport à sa moyenne 200 jours (69 835,93 $) → 100 % liquidités, on attend le retour de la tendance.","strategy_name":"Bitcoin filtré"},{"ts":"2026-12-13T21:15:36+00:00","date":"2026-12-13","strategy":"momentum","kind":"decision","text":"Actions US +3,7 % sur 12 mois, actions monde +5,6 %, quasi-cash +1,9 % : les actions battent le cash → 100 % Actions monde (EFA).","strategy_name":"Double momentum"},{"ts":"2026-12-13T21:15:36+00:00","date":"2026-12-13","strategy":"tendance","kind":"decision","text":"Démarrage : aucun des 8 actifs n'est au-dessus de sa moyenne 200 jours. 100 % en quasi-cash (SHY) en attendant le retour d'une tendance haussière.","strategy_name":"Tendance 8 actifs"}],"health":{"last_run":"2026-12-13T21:15:36+00:00","runs_total":1,"ok":false,"errors":["Gérant IA indisponible : aucun modèle n'a répondu (clés absentes, quota ou panne). Portefeuille inchangé, nouvel essai à la prochaine exécution."],"data_source":"Yahoo Finance","data_dates":{"SPY":"2026-12-11","EFA":"2026-12-11","EEM":"2026-12-11","IEF":"2026-12-11","TLT":"2026-12-11","GLD":"2026-12-11","DBC":"2026-12-11","VNQ":"2026-12-11","SHY":"2026-12-11","BTC-USD":"2026-12-13"},"missing":[],"recent_runs":[{"ts":"2026-12-13T21:15:36+00:00","ok":false,"orders":0,"duration_s":2.4,"errors":["Gérant IA indisponible : aucun modèle n'a répondu (clés absentes, quota ou panne). Portefeuille inchangé, nouvel essai à la prochaine exécution."]}],"schedule":"Tous les jours vers 22 h 35 (heure de Rome), après la clôture de Wall Street"},"settings":{"capital":5000.0,"fee_pct":0.1,"slippage_pct":0.05,"repo_url":"https://github.com/toundjisorel-hue/sorel-capital","dashboard_url":"https://toundjisorel-hue.github.io/sorel-capital/"}}</script>
+  <script>
+"use strict";
+/* Sorel Capital — console. Toutes les données viennent de data/dashboard.json, produit par le moteur. */
+
+const SVGNS = "http://www.w3.org/2000/svg";
+const ICONS = {
+  home: '<path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v10h14V10"/>',
+  trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
+  wallet: '<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M16 12.5h2M3 9h15a3 3 0 0 0-3-3"/>',
+  swap: '<path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/>',
+  book: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5M8 7h7"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+  pulse: '<path d="M3 12h4l2-5 4 10 2-5h6"/>',
+  prev: '<path d="M18 6 9 12l9 6zM6 6v12"/>',
+  next: '<path d="m6 6 9 6-9 6zM18 6v12"/>',
+  open: '<path d="M7 17 17 7M8 7h9v9"/>',
+  trend: '<path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+  shield: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  cpu: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',
+};
+const NAV = [
+  ["vue", "home", "Vue d'ensemble"], ["classement", "trophy", "Classement"], ["positions", "wallet", "Positions"],
+  ["ordres", "swap", "Ordres"], ["journal", "book", "Journal"], ["marche", "globe", "Marché"], ["sante", "pulse", "Santé du système"],
+];
+const TABS = [["vue", "home", "Vue d'ensemble"], ["classement", "trophy", "Classement"], ["ordres", "swap", "Ordres"], ["journal", "book", "Journal"]];
+const MONO = { tendance: "TE", momentum: "MO", bitcoin: "₿", ia: "IA", sp500: "SP" };
+const KIND = { decision: "décision", execution: "exécution", dividende: "dividende", alerte: "alerte", info: "info" };
+
+let DATA = null;
+let charts = [];
+let leaderIndex = 0;
+const ui = { tradeFilter: "all", journalFilter: "all", query: "" };
+
+/* ---------------------------------------------------------------- outils */
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k === "class") el.className = v;
+    else if (k === "style" && typeof v === "object") Object.assign(el.style, v);
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  append(el, kids);
+  return el;
+}
+function s(tag, attrs, ...kids) {
+  const el = document.createElementNS(SVGNS, tag);
+  for (const [k, v] of Object.entries(attrs || {})) if (v !== null && v !== undefined) el.setAttribute(k, v);
+  append(el, kids);
+  return el;
+}
+function append(el, kids) {
+  for (const k of kids.flat(Infinity)) {
+    if (k === null || k === undefined || k === false) continue;
+    el.append(k instanceof Node ? k : document.createTextNode(String(k)));
+  }
+}
+function icon(name) {
+  const el = s("svg", { viewBox: "0 0 24 24", width: "20", height: "20", fill: "none", stroke: "currentColor", "stroke-width": "2",
+    "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true", class: "ico" });
+  el.innerHTML = ICONS[name] || "";   // chaînes constantes ci-dessus, jamais des données
+  return el;
+}
+const nf = (d) => new Intl.NumberFormat("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d });
+function money(x, d = 0) { return x === null || x === undefined ? "—" : `${nf(d).format(x)} $`; }
+function smoney(x, d = 2) { return x === null || x === undefined ? "—" : `${x > 0 ? "+" : x < 0 ? "−" : ""}${nf(d).format(Math.abs(x))} $`; }
+function pct(x, d = 2) { return x === null || x === undefined ? "—" : `${x > 0 ? "+" : x < 0 ? "−" : ""}${nf(d).format(Math.abs(x))} %`; }
+function plain(x, d = 1) { return x === null || x === undefined ? "—" : `${nf(d).format(x)} %`; }
+function tone(x) { return x === null || x === undefined || Math.abs(x) < 1e-9 ? "flat" : x > 0 ? "up" : "down"; }
+function arrow(x) { return x > 0 ? "▲" : x < 0 ? "▼" : "•"; }
+function chipPct(x) { return h("span", { class: `chip ${tone(x)}` }, arrow(x), " ", pct(x)); }
+const MOIS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+function dShort(iso) { if (!iso) return "—"; const [y, m, d] = iso.slice(0, 10).split("-"); return `${+d} ${MOIS[+m - 1]}`; }
+function dFr(iso) { if (!iso) return "—"; const [y, m, d] = iso.slice(0, 10).split("-"); return `${d}/${m}`; }
+function timeFr(iso) { const t = new Date(iso); return isNaN(t) ? "—" : t.toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); }
+function strat(id) { return DATA.strategies.find((x) => x.id === id); }
+function color(id) { const x = strat(id); return x ? x.color : "#9c9c9c"; }
+function mono(id, size) {
+  return h("div", { class: "mono", style: { background: `linear-gradient(140deg, ${color(id)}, ${shade(color(id))})`, width: size, height: size } }, MONO[id] || "?");
+}
+function shade(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  const f = (v) => Math.max(0, Math.round(v * 0.55));
+  return `rgb(${f(n >> 16)}, ${f((n >> 8) & 255)}, ${f(n & 255)})`;
+}
+function matches(...fields) {
+  const q = ui.query.trim().toLowerCase();
+  return !q || fields.some((f) => String(f ?? "").toLowerCase().includes(q));
+}
+
+/* ---------------------------------------------------------------- dessins SVG */
+function gauge(p, size = 240) {
+  const w = size, cx = w / 2, cy = w * 0.55, r = w * 0.4;
+  const pt = (t) => [cx + r * Math.cos(Math.PI - t * Math.PI), cy - r * Math.sin(Math.PI - t * Math.PI)];
+  const q = Math.max(0.001, Math.min(0.9999, p));
+  const [x0, y0] = pt(0), [x1, y1] = pt(1), [xp, yp] = pt(q);
+  const id = "g" + Math.random().toString(36).slice(2, 7);
+  return s("svg", { viewBox: `0 0 ${w} ${w * 0.62}`, width: "100%", style: `max-width:${w + 40}px`, role: "img", "aria-label": `Saison avancée à ${Math.round(p * 100)} %` },
+    s("defs", {}, s("linearGradient", { id, x1: "0", y1: "0", x2: "1", y2: "0" },
+      s("stop", { offset: "0", "stop-color": "#3d7bff" }), s("stop", { offset: ".55", "stop-color": "#3dd6c6" }), s("stop", { offset: "1", "stop-color": "#ffd166" }))),
+    s("path", { d: `M${x0} ${y0} A${r} ${r} 0 0 1 ${x1} ${y1}`, fill: "none", stroke: "rgba(255,255,255,.1)", "stroke-width": 12, "stroke-linecap": "round" }),
+    s("path", { d: `M${x0} ${y0} A${r} ${r} 0 0 1 ${xp} ${yp}`, fill: "none", stroke: `url(#${id})`, "stroke-width": 12, "stroke-linecap": "round" }),
+    s("circle", { cx: xp, cy: yp, r: 10, fill: "#fff" }), s("circle", { cx: xp, cy: yp, r: 5, fill: "#3d7bff" }));
+}
+function ring(p, col, size = 108, label = "") {
+  const r = size / 2 - 8, c = 2 * Math.PI * r, q = Math.max(0, Math.min(1, p));
+  return h("div", { class: "ring-wrap" },
+    s("svg", { width: size, height: size, viewBox: `0 0 ${size} ${size}`, role: "img", "aria-label": label },
+      s("circle", { cx: size / 2, cy: size / 2, r, fill: "none", stroke: "rgba(255,255,255,.08)", "stroke-width": 8 }),
+      s("circle", { cx: size / 2, cy: size / 2, r, fill: "none", stroke: col, "stroke-width": 8, "stroke-linecap": "round",
+        "stroke-dasharray": c, "stroke-dashoffset": c * (1 - q), transform: `rotate(-90 ${size / 2} ${size / 2})`,
+        style: `filter: drop-shadow(0 0 6px ${col}66)` })),
+    h("div", { class: "in" }, h("b", { class: "num" }, `${Math.round(q * 100)} %`), h("small", {}, label)));
+}
+function dial(p, size = 74) {
+  const cx = size / 2, cy = size / 2, r = size / 2 - 7, a = Math.PI * (1 - Math.max(0, Math.min(1, p)));
+  return s("svg", { width: size, height: size, viewBox: `0 0 ${size} ${size}`, "aria-hidden": "true" },
+    s("circle", { cx, cy, r, fill: "rgba(255,255,255,.08)", stroke: "rgba(255,255,255,.18)" }),
+    s("path", { d: `M${cx - r + 6} ${cy} A${r - 6} ${r - 6} 0 0 1 ${cx + r - 6} ${cy}`, fill: "none", stroke: "rgba(255,255,255,.35)", "stroke-width": 3, "stroke-linecap": "round" }),
+    s("line", { x1: cx, y1: cy, x2: cx + (r - 10) * Math.cos(a), y2: cy - (r - 10) * Math.sin(a), stroke: "#fff", "stroke-width": 3, "stroke-linecap": "round" }),
+    s("circle", { cx, cy, r: 4, fill: "#fff" }));
+}
+function spark(values, col, w = 220, h0 = 54, ref = null) {
+  const all = [...values, ...(ref || [])].filter((v) => v !== null && v !== undefined);
+  if (values.length < 2 || !all.length) return h("div", { class: "faint", style: { fontSize: "12px", height: h0 + "px", display: "grid", placeItems: "center" } }, "Courbe disponible après 2 jours");
+  const lo = Math.min(...all), hi = Math.max(...all), span = hi - lo || 1;
+  const pts = (arr) => arr.map((v, i) => `${(i / (arr.length - 1)) * w},${h0 - 4 - ((v - lo) / span) * (h0 - 8)}`).join(" ");
+  const id = "a" + Math.random().toString(36).slice(2, 7);
+  return s("svg", { viewBox: `0 0 ${w} ${h0}`, width: "100%", height: h0, preserveAspectRatio: "none", "aria-hidden": "true" },
+    s("defs", {}, s("linearGradient", { id, x1: "0", y1: "0", x2: "0", y2: "1" }, s("stop", { offset: "0", "stop-color": col, "stop-opacity": ".35" }), s("stop", { offset: "1", "stop-color": col, "stop-opacity": "0" }))),
+    ref && ref.length > 1 ? s("polyline", { points: pts(ref), fill: "none", stroke: "#9c9c9c", "stroke-width": 1.5, "stroke-dasharray": "4 4" }) : null,
+    s("polygon", { points: `0,${h0} ${pts(values)} ${w},${h0}`, fill: `url(#${id})` }),
+    s("polyline", { points: pts(values), fill: "none", stroke: col, "stroke-width": 2, "stroke-linejoin": "round" }));
+}
+
+/* ---------------------------------------------------------------- graphiques Chart.js */
+function lineChart(canvas, datasets, opts = {}) {
+  if (!window.Chart) { canvas.replaceWith(h("div", { class: "empty" }, "Graphique indisponible hors ligne : voir le tableau.")); return; }
+  const c = new Chart(canvas, {
+    type: "line",
+    data: { labels: opts.labels, datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: { duration: 600 }, interaction: { mode: "index", intersect: false },
+      plugins: { legend: { display: false },
+        tooltip: { backgroundColor: "rgba(10,14,26,.95)", borderColor: "rgba(255,255,255,.12)", borderWidth: 1, padding: 10,
+          titleColor: "#f1f3f8", bodyColor: "#c9cfdc", callbacks: { label: (ctx) => ` ${ctx.dataset.label} : ${pct(ctx.parsed.y)}` } } },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: "rgba(241,243,248,.45)", maxTicksLimit: 7, maxRotation: 0 } },
+        y: { grid: { color: "rgba(255,255,255,.06)" }, border: { display: false },
+          ticks: { color: "rgba(241,243,248,.45)", callback: (v) => pct(v, 1) } },
+      },
+      elements: { point: { radius: 0, hoverRadius: 5, hitRadius: 12 }, line: { tension: 0.25, borderWidth: 2 } },
+    },
+  });
+  charts.push(c);
+}
+function toPct(series, cap) { return series.map((p) => (p.v / cap - 1) * 100); }
+
+/* ---------------------------------------------------------------- vues */
+function banner() {
+  const out = [];
+  const se = DATA.season;
+  if (se.status === "à venir") {
+    out.push(h("div", { class: "banner" }, icon("clock"),
+      h("span", {}, `La ${se.name} démarre le ${dShort(se.start)} à l'ouverture de Wall Street. Les premiers ordres sont prêts ; aucun n'est exécuté avant.`)));
+  }
+  if (!DATA.health.ok && DATA.health.errors.length) {
+    out.push(h("div", { class: "banner warn" }, icon("shield"), h("span", {}, DATA.health.errors.slice(0, 2).join(" · "))));
+  }
+  return out;
+}
+
+function viewOverview() {
+  const H = DATA.holding, se = DATA.season;
+  const comps = DATA.strategies.filter((x) => !x.benchmark).sort((a, b) => a.rank - b.rank);
+  const bench = DATA.strategies.find((x) => x.benchmark);
+
+  const capital = h("div", { class: "card span-5" },
+    h("div", { class: "card-head" },
+      h("div", {}, h("h2", {}, "Capital Sorel"), h("div", { class: "sub" }, `4 stratégies · ${money(H.capital)} fictifs au départ`)),
+      h("div", { style: { display: "flex", alignItems: "center", gap: "8px" } }, h("span", { class: "faint nowrap", style: { fontSize: "11px" } }, "Marché réel"), h("div", { class: "toggle", title: "Prix réels Yahoo Finance" }))),
+    h("div", { class: "gauge-wrap" }, gauge((se.progress_pct || 0) / 100, 300),
+      h("div", { class: "gauge-center" },
+        h("div", { class: "label" }, se.status === "à venir" ? "Saison à venir" : `Jour ${se.day} sur ${se.days_total}`),
+        h("div", { class: "huge num" }, money(H.equity)),
+        h("div", { style: { marginTop: "8px" } }, chipPct(H.pnl_pct)))),
+    h("div", { class: "gauge-ends" }, h("span", {}, dShort(se.start)), h("span", {}, dShort(se.end))),
+    h("div", { class: "tiles" },
+      h("div", { class: "tile primary" }, h("b", { class: "num" }, H.orders), h("span", {}, "ordres exécutés")),
+      h("div", { class: "tile" }, h("b", { class: "num" }, H.positions), h("span", {}, "positions ouvertes")),
+      h("div", { class: "tile" }, h("b", { class: "num" }, money(H.fees, 2)), h("span", {}, "frais payés"))));
+
+  const leader = comps[((leaderIndex % comps.length) + comps.length) % comps.length];
+  const player = h("div", { class: "card span-7" },
+    h("div", { class: "player" },
+      h("div", { class: "cover", style: { background: `linear-gradient(140deg, ${leader.color}, ${shade(leader.color)})` } },
+        h("strong", {}, MONO[leader.id]), h("small", {}, `${leader.rank}${leader.rank === 1 ? "er" : "e"} du classement`)),
+      h("div", { style: { minWidth: 0 } },
+        h("div", { class: "faint", style: { fontSize: "11px", letterSpacing: "1.2px", textTransform: "uppercase" } }, "Stratégie à la une"),
+        h("div", { style: { fontSize: "21px", fontWeight: 700, letterSpacing: "-.4px", margin: "4px 0" } }, leader.name),
+        h("div", { class: "pitch" }, leader.pitch),
+        h("div", { style: { display: "flex", alignItems: "baseline", gap: "12px", marginTop: "10px", flexWrap: "wrap" } },
+          h("span", { class: "big num" }, money(leader.equity)), chipPct(leader.pnl_pct),
+          h("span", { class: "faint", style: { fontSize: "12px" } }, `S&P 500 : ${pct(bench.pnl_pct)}`)),
+        h("div", { class: "controls" },
+          h("button", { class: "ctl", "aria-label": "Stratégie précédente", onclick: () => { leaderIndex--; render(); } }, icon("prev")),
+          h("a", { class: "ctl main", href: `#/strategie/${leader.id}`, "aria-label": "Ouvrir le détail" }, icon("open")),
+          h("button", { class: "ctl", "aria-label": "Stratégie suivante", onclick: () => { leaderIndex++; render(); } }, icon("next")),
+          h("span", { class: "faint", style: { fontSize: "12px" } }, `${leader.positions.length} position(s) · ${leader.orders} ordre(s)`))),
+      h("div", { class: "vslider", title: `${plain(leader.exposure_pct, 0)} du capital investi` },
+        h("i", { style: { height: `${Math.min(100, leader.exposure_pct || 0)}%` } }),
+        h("b", { style: { bottom: `${Math.min(100, leader.exposure_pct || 0)}%` } }), h("span", {}, plain(leader.exposure_pct, 0)))),
+    h("div", { class: "player-foot" },
+      h("div", { class: "legend" }, h("span", {}, h("i", { style: { background: leader.color } }), leader.name), h("span", {}, h("i", { class: "dash" }), "S&P 500 sur la même période")),
+      spark(leader.series.map((p) => p.v), leader.color, 600, 70, bench.series.map((p) => p.v / bench.capital * leader.capital))));
+
+  const board = h("div", { class: "card span-7" },
+    h("div", { class: "card-head" }, h("div", {}, h("h2", {}, "Classement"), h("div", { class: "sub" }, "Performance depuis le début de la saison, frais compris")),
+      h("a", { class: "linkbtn", href: "#/classement" }, "Tout voir")),
+    leaderboard(comps, bench),
+    h("div", { class: "board-foot" },
+      h("div", {}, h("small", {}, "Leader contre S&P 500"), h("b", { class: `num ${tone(comps[0].vs_benchmark_pct)}` }, `${pct(comps[0].vs_benchmark_pct)}`)),
+      h("div", {}, h("small", {}, "Réalisé net (4 stratégies)"), h("b", { class: `num ${tone(H.realized_net)}` }, smoney(H.realized_net, 0))),
+      h("div", {}, h("small", {}, "Latent"), h("b", { class: `num ${tone(H.unrealized)}` }, smoney(H.unrealized, 0)))));
+
+  const above = DATA.market.filter((m) => ["SPY", "EFA", "EEM", "IEF", "TLT", "GLD", "DBC", "VNQ"].includes(m.symbol) && m.above_sma200).length;
+  const mtone = above >= 5 ? "good" : above >= 3 ? "mid" : "bad";
+  const dd = Math.abs(H.max_dd_pct || 0);
+  const ai = strat("ia");
+  const aiAlert = DATA.journal.find((j) => j.strategy === "ia");
+  const minis = h("div", { class: "span-5 minis" },
+    h("a", { class: `mini ${mtone}`, href: "#/marche" },
+      h("div", { class: "top" }, h("div", {}, h("h3", {}, "Tendance du marché"), h("small", {}, "Actifs au-dessus de leur moyenne 200 jours")), h("div", { class: "toggle" + (above >= 4 ? "" : " off") })),
+      h("div", { class: "icon" }, icon("trend")),
+      h("div", {}, h("b", { style: { fontSize: "22px" } }, `${above}/8`), h("small", {}, above >= 5 ? "  marché haussier" : above >= 3 ? "  marché mitigé" : "  marché baissier"))),
+    h("div", { class: "mini" },
+      h("div", { class: "top" }, h("div", {}, h("h3", {}, "Risque"), h("small", { style: { color: "var(--text-3)" } }, "Pire baisse du capital")), h("div", { class: "toggle off" })),
+      h("div", { style: { display: "grid", placeItems: "center" } }, dial(dd / 15)),
+      h("div", {}, h("b", { class: "num" }, dd > 0.005 ? `−${plain(dd, 2)}` : plain(0, 2)), h("small", { style: { color: "var(--text-3)" } }, "  sur 15 % tolérés"))),
+    h("div", { class: "mini blue" },
+      h("div", { class: "top" }, h("h3", {}, "Pilote auto"), h("div", { class: "toggle", style: { background: "rgba(255,255,255,.3)" } })),
+      h("div", { class: "icon" }, icon("clock")),
+      h("small", {}, "Chaque soir vers 22 h 35, après la clôture de Wall Street")),
+    h("a", { class: "mini", href: "#/strategie/ia" },
+      h("div", { class: "top" }, h("h3", {}, "Gérant IA"), h("span", { class: `chip ${aiAlert && aiAlert.kind === "alerte" ? "warn" : "blue"}` }, aiAlert && aiAlert.kind === "alerte" ? "en attente" : "actif")),
+      h("div", { class: "icon", style: { background: "rgba(0,168,136,.25)" } }, icon("cpu")),
+      h("small", { style: { color: "var(--text-2)" } }, ai ? `${pct(ai.pnl_pct)} · ${ai.positions.length} ligne(s)` : "—")));
+
+  const evo = h("div", { class: "card span-12 static" },
+    h("div", { class: "card-head" },
+      h("div", {}, h("h2", {}, "Sorel Capital contre le S&P 500"), h("div", { class: "sub" }, "Variation depuis le début de la saison, en %")),
+      h("div", { class: "legend" }, h("span", {}, h("i", { style: { background: "#f1f3f8" } }), "Sorel Capital (4 stratégies)"), h("span", {}, h("i", { class: "dash" }), "S&P 500, référence"))),
+    seriesChart([{ label: "Sorel Capital", data: H.series, cap: H.capital, color: "#f1f3f8", fill: true }, { label: "S&P 500", data: bench.series, cap: bench.capital, color: "#9c9c9c", dash: true }]));
+
+  const recent = DATA.journal.filter((j) => j.kind !== "execution").slice(0, 6);
+  const dec = h("div", { class: "card span-6" },
+    h("div", { class: "card-head" }, h("div", {}, h("h2", {}, "Dernières décisions"), h("div", { class: "sub" }, "Pourquoi chaque stratégie agit")), h("a", { class: "linkbtn", href: "#/journal" }, "Journal")),
+    recent.length ? timeline(recent) : h("div", { class: "empty" }, "Aucune décision pour l'instant."));
+  const trades = DATA.trades.filter((t) => t.side !== "DIVIDENDE").slice(0, 6);
+  const ord = h("div", { class: "card span-6" },
+    h("div", { class: "card-head" }, h("div", {}, h("h2", {}, "Derniers ordres"), h("div", { class: "sub" }, "Exécutés aux prix réels du marché")), h("a", { class: "linkbtn", href: "#/ordres" }, "Tous")),
+    trades.length ? tradesTable(trades, true) : pendingList());
+
+  return [banner(), h("div", { class: "grid" }, capital, player, board, minis, evo, dec, ord)];
+}
+
+function pendingList() {
+  const p = DATA.strategies.filter((x) => x.pending && Object.keys(x.pending.targets || {}).length);
+  if (!p.length) return h("div", { class: "empty" }, "Aucun ordre pour l'instant.");
+  return h("div", { class: "timeline" }, p.map((x) => h("div", { class: "ev" },
+    h("time", {}, "prochaine ouverture"), h("span", { class: "pt", style: { background: x.color } }),
+    h("div", {}, h("b", {}, x.name), h("p", {}, "Ordre prêt : " + Object.entries(x.pending.targets).map(([k, v]) => `${k} ${Math.round(v * 100)} %`).join(", "))))));
+}
+
+function leaderboard(comps, bench) {
+  const rows = [...comps, bench];
+  const maxAbs = Math.max(1, ...rows.map((r) => Math.abs(r.pnl_pct || 0)));
+  return h("div", { class: "board" }, rows.map((r) => {
+    const v = r.pnl_pct || 0, w = (Math.abs(v) / maxAbs) * 50;
+    return h("a", { class: "row" + (r.benchmark ? " ref" : ""), href: `#/strategie/${r.id}` },
+      h("span", { class: "rank" }, r.benchmark ? "—" : r.rank), mono(r.id),
+      h("span", { class: "name" }, r.name),
+      h("div", { class: "bar", role: "img", "aria-label": `${r.name} ${pct(v)}` }, h("span", { class: "zero" }),
+        h("i", { style: { left: v >= 0 ? "50%" : `${50 - w}%`, width: `${Math.max(w, 0.6)}%`, background: r.color, boxShadow: `0 0 12px ${r.color}55` } })),
+      h("span", { class: `val num ${tone(v)}` }, pct(v)));
+  }));
+}
+
+function seriesChart(list) {
+  const labels = [...new Set(list.flatMap((x) => x.data.map((p) => p.d)))].sort();
+  const box = h("div", { class: "chart-box" });
+  if (labels.length < 2) {
+    box.append(h("div", { class: "empty", style: { paddingTop: "110px" } }, "La courbe apparaîtra après les premiers jours de la saison."));
+    return box;
+  }
+  const canvas = h("canvas", { role: "img", "aria-label": "Évolution en % depuis le début de la saison" });
+  box.append(canvas);
+  const ds = list.map((x) => {
+    const m = Object.fromEntries(x.data.map((p) => [p.d, (p.v / x.cap - 1) * 100]));
+    let last = null;
+    return { label: x.label, data: labels.map((d) => (d in m ? (last = m[d]) : last)), borderColor: x.color, borderDash: x.dash ? [6, 5] : undefined,
+      backgroundColor: x.fill ? "rgba(241,243,248,.06)" : "transparent", fill: !!x.fill };
+  });
+  requestAnimationFrame(() => lineChart(canvas, ds, { labels: labels.map(dFr) }));
+  const tbl = h("details", { style: { marginTop: "10px" } }, h("summary", { class: "faint", style: { cursor: "pointer", fontSize: "12px" } }, "Voir le tableau"),
+    h("div", { class: "table-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Date"), list.map((x) => h("th", { class: "r" }, x.label)))),
+      h("tbody", {}, labels.slice().reverse().map((d, i) => h("tr", {}, h("td", {}, dFr(d)), ds.map((x) => h("td", { class: "r num" }, pct(x.data[labels.length - 1 - i])))))))));
+  return h("div", {}, box, tbl);
+}
+
+function timeline(items) {
+  return h("div", { class: "timeline" }, items.map((j) => h("div", { class: `ev ${j.kind}` },
+    h("time", {}, timeFr(j.ts)), h("span", { class: "pt", style: { background: color(j.strategy) } }),
+    h("div", {}, h("b", {}, j.strategy_name), h("span", { class: "kind" }, KIND[j.kind] || j.kind), h("p", {}, j.text)))));
+}
+
+function tradesTable(list, compact = false) {
+  return h("div", { class: "table-wrap" }, h("table", {},
+    h("thead", {}, h("tr", {}, h("th", {}, "Date"), h("th", {}, "Stratégie"), h("th", {}, "Sens"), h("th", {}, "Actif"),
+      compact ? null : h("th", { class: "r" }, "Quantité"), h("th", { class: "r" }, "Prix"), h("th", { class: "r" }, "Montant"),
+      compact ? null : h("th", { class: "r" }, "Frais"), h("th", { class: "r" }, "Résultat"), compact ? null : h("th", {}, "Prix utilisé"))),
+    h("tbody", {}, list.map((t) => h("tr", {},
+      h("td", {}, dFr(t.date)), h("td", {}, h("span", { style: { color: color(t.strategy) } }, "● "), t.strategy_name),
+      h("td", {}, h("span", { class: `side ${t.side}` }, t.side.toLowerCase())), h("td", {}, h("b", {}, t.symbol)),
+      compact ? null : h("td", { class: "r num" }, nf(4).format(t.qty)), h("td", { class: "r num" }, money(t.price, 2)),
+      h("td", { class: "r num" }, money(t.notional, 2)), compact ? null : h("td", { class: "r num faint" }, money(t.fee, 2)),
+      h("td", { class: `r num ${tone(t.result)}` }, t.result === null || t.result === undefined ? "—" : smoney(t.result)),
+      compact ? null : h("td", { class: "wrap" }, t.source))))));
+}
+
+function viewLeaderboard() {
+  const comps = DATA.strategies.filter((x) => !x.benchmark).sort((a, b) => a.rank - b.rank);
+  const bench = DATA.strategies.find((x) => x.benchmark);
+  const cards = [...comps, bench].map((x) => {
+    const ref = bench.series.map((p) => p.v / bench.capital * x.capital);
+    return h("div", { class: "card strat-card" },
+      h("div", { class: "strat-top" }, mono(x.id), h("div", { class: "who" }, h("b", {}, x.name), h("small", {}, x.benchmark ? "Référence" : `${x.positions.length} position(s)`)),
+        h("span", { class: `chip ${x.benchmark ? "" : x.rank === 1 ? "up" : "blue"}` }, x.benchmark ? "Référence" : `${x.rank}${x.rank === 1 ? "er" : "e"}`)),
+      ring((x.exposure_pct || 0) / 100, x.color, 110, "investi"),
+      h("div", { style: { textAlign: "center" } }, h("div", { class: "big num" }, money(x.equity)), h("div", { style: { marginTop: "6px" } }, chipPct(x.pnl_pct))),
+      h("div", { class: "pills" },
+        h("div", { class: "pill" }, h("small", {}, "Résultat"), h("b", { class: `num ${tone(x.pnl)}` }, smoney(x.pnl, 0))),
+        h("div", { class: "pill" }, h("small", {}, "Pire baisse"), h("b", { class: "num" }, plain(x.max_dd_pct, 1))),
+        h("div", { class: "pill" }, h("small", {}, "Ordres"), h("b", { class: "num" }, x.orders))),
+      spark(x.series.map((p) => p.v), x.color, 220, 54, x.benchmark ? null : ref),
+      h("div", { class: "pitch" }, x.pitch),
+      h("a", { class: "cta", href: `#/strategie/${x.id}` }, "Voir le détail"));
+  });
+  return [h("div", { class: "section-title" }, h("h1", {}, "Classement de la saison"), h("span", { class: "faint" }, "Trait pointillé : le S&P 500 sur la même période")),
+    banner(), h("div", { class: "assets", style: { gridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))", gap: "16px" } }, cards)];
+}
+
+function viewStrategy(id) {
+  const x = strat(id);
+  if (!x) return h("div", { class: "empty" }, "Stratégie inconnue.");
+  const bench = DATA.strategies.find((b) => b.benchmark);
+  const bt = x.backtest;
+  const expect = h("div", { class: "card span-5" }, h("h2", {}, "Ce qu'on peut attendre sur 2 mois"),
+    bt ? [
+      h("div", { class: "sub" }, `Backtest 2019-2026 avec exactement les mêmes règles et les mêmes frais`),
+      rangeBar(bt.two_months, x.pnl_pct),
+      h("p", { class: "note" }, `8 fois sur 10, ce type de stratégie a fini entre ${pct(bt.two_months.p10_pct, 1)} et ${pct(bt.two_months.p90_pct, 1)} sur 2 mois (médiane ${pct(bt.two_months.median_pct, 1)}, positif ${Math.round(bt.two_months.positive_share_pct)} % du temps). Sur l'ensemble : ${pct(bt.cagr_pct, 1)} par an, pire chute ${plain(bt.max_dd_pct, 1)}. Le trait blanc, c'est la saison en cours.`)]
+      : h("p", { class: "note" }, x.kind === "ai"
+        ? "Pas de backtest pour le gérant IA : un LLM connaît déjà la suite de l'histoire, le rejouer sur le passé serait tricher. Sa saison en direct est le seul vrai test."
+        : "Backtest non disponible."));
+  const kv = h("div", { class: "card span-7" }, h("h2", { style: { marginBottom: "12px" } }, "Chiffres clés"),
+    h("div", { class: "kv" }, [
+      ["Capital", money(x.equity, 2)], ["Résultat", smoney(x.pnl)], ["Réalisé net", smoney(x.realized_net)], ["Latent", smoney(x.unrealized)],
+      ["Frais payés", money(x.fees, 2)], ["Dividendes", money(x.dividends, 2)], ["Pire baisse", plain(x.max_dd_pct, 2)],
+      ["Volatilité annualisée", x.vol_pct === null ? "après 10 jours" : plain(x.vol_pct, 1)], ["Ratio de Sharpe", x.sharpe === null ? "après 20 jours" : nf(2).format(x.sharpe)],
+      ["Ventes gagnantes", x.win_rate_pct === null ? "aucune vente" : plain(x.win_rate_pct, 0)], ["Investi", plain(x.exposure_pct, 0)], ["Écart au S&P 500", pct(x.vs_benchmark_pct)],
+    ].map(([k, v]) => h("div", {}, h("small", {}, k), h("b", { class: "num" }, v)))));
+  const head = h("div", { class: "card span-12 static" },
+    h("div", { class: "strat-top" }, mono(x.id, "54px"), h("div", { class: "who" }, h("b", { style: { fontSize: "20px" } }, x.name), h("small", {}, x.pitch)),
+      h("div", { style: { textAlign: "right" } }, h("div", { class: "big num" }, money(x.equity)), chipPct(x.pnl_pct))));
+  const chart = h("div", { class: "card span-12 static" }, h("div", { class: "card-head" }, h("h2", {}, "Évolution en %"),
+    h("div", { class: "legend" }, h("span", {}, h("i", { style: { background: x.color } }), x.name), x.benchmark ? null : h("span", {}, h("i", { class: "dash" }), "S&P 500"))),
+    seriesChart(x.benchmark ? [{ label: x.name, data: x.series, cap: x.capital, color: x.color }] :
+      [{ label: x.name, data: x.series, cap: x.capital, color: x.color }, { label: "S&P 500", data: bench.series, cap: bench.capital, color: "#9c9c9c", dash: true }]));
+  const pos = h("div", { class: "card span-12" }, h("h2", { style: { marginBottom: "10px" } }, "Positions"),
+    x.positions.length ? positionsTable(x.positions.map((p) => ({ ...p, strategy: x.id, strategy_name: x.name })), false)
+      : h("div", { class: "empty" }, x.exposure_pct ? "" : "100 % en liquidités."));
+  const pend = x.pending && Object.keys(x.pending.targets || {}).length ? h("div", { class: "banner" }, icon("clock"),
+    h("span", {}, "Ordre prêt pour la prochaine ouverture : " + Object.entries(x.pending.targets).map(([k, v]) => `${k} ${Math.round(v * 100)} %`).join(", "))) : null;
+  const decs = DATA.journal.filter((j) => j.strategy === id);
+  const jr = h("div", { class: "card span-6" }, h("h2", { style: { marginBottom: "8px" } }, "Décisions"), decs.length ? timeline(decs.slice(0, 12)) : h("div", { class: "empty" }, "Aucune décision."));
+  const tr = DATA.trades.filter((t) => t.strategy === id);
+  const tt = h("div", { class: "card span-6" }, h("h2", { style: { marginBottom: "8px" } }, "Ordres"), tr.length ? tradesTable(tr.slice(0, 20), true) : h("div", { class: "empty" }, "Aucun ordre exécuté."));
+  return [h("div", { class: "section-title" }, h("a", { class: "linkbtn", href: "#/classement" }, "← Classement")), pend, h("div", { class: "grid" }, head, kv, expect, chart, pos, jr, tt)];
+}
+
+function rangeBar(tm, cur) {
+  const lo = Math.min(tm.p10_pct, cur ?? 0, -1) * 1.25, hi = Math.max(tm.p90_pct, cur ?? 0, 1) * 1.25;
+  const X = (v) => `${((v - lo) / (hi - lo)) * 100}%`;
+  return h("div", { class: "range" }, h("div", { class: "track" }),
+    h("div", { class: "band", style: { left: X(tm.p10_pct), width: `calc(${X(tm.p90_pct)} - ${X(tm.p10_pct)})` } }),
+    h("div", { class: "mark", style: { left: X(cur ?? 0) }, title: "Saison en cours" }),
+    h("span", { class: "lbl", style: { left: X(tm.p10_pct) } }, pct(tm.p10_pct, 1)), h("span", { class: "lbl", style: { left: X(tm.p90_pct) } }, pct(tm.p90_pct, 1)));
+}
+
+function positionsTable(list, withStrategy = true) {
+  return h("div", { class: "table-wrap" }, h("table", {},
+    h("thead", {}, h("tr", {}, withStrategy ? h("th", {}, "Stratégie") : null, h("th", {}, "Actif"), h("th", { class: "r" }, "Quantité"),
+      h("th", { class: "r" }, "Prix d'achat moyen"), h("th", { class: "r" }, "Prix actuel"), h("th", { class: "r" }, "Valeur"), h("th", { class: "r" }, "Poids"),
+      h("th", { class: "r" }, "Latent"), h("th", {}, "Depuis"))),
+    h("tbody", {}, list.map((p) => h("tr", {},
+      withStrategy ? h("td", {}, h("span", { style: { color: color(p.strategy) } }, "● "), p.strategy_name) : null,
+      h("td", {}, h("b", {}, p.symbol), h("span", { class: "faint" }, "  " + p.name)), h("td", { class: "r num" }, nf(4).format(p.qty)),
+      h("td", { class: "r num" }, money(p.avg_cost, 2)), h("td", { class: "r num" }, money(p.price, 2)), h("td", { class: "r num" }, money(p.value, 2)),
+      h("td", { class: "r num" }, plain(p.weight_pct, 1)), h("td", { class: `r num ${tone(p.pnl)}` }, `${smoney(p.pnl)} (${pct(p.pnl_pct)})`),
+      h("td", {}, dShort(p.opened)))))));
+}
+
+function viewPositions() {
+  const all = DATA.strategies.flatMap((x) => x.positions.map((p) => ({ ...p, strategy: x.id, strategy_name: x.name })))
+    .filter((p) => matches(p.symbol, p.name, p.strategy_name));
+  return [h("div", { class: "section-title" }, h("h1", {}, "Positions ouvertes"), h("span", { class: "faint" }, "Valorisées au dernier prix du marché")), banner(),
+    h("div", { class: "card static" }, all.length ? positionsTable(all) : pendingList())];
+}
+
+function filterBar(key, extra) {
+  const opts = [["all", "Toutes"], ...DATA.strategies.map((x) => [x.id, x.name]), ...(extra || [])];
+  return h("div", { class: "filters" }, opts.map(([v, l]) => h("button", { class: ui[key] === v ? "on" : "", onclick: () => { ui[key] = v; render(); } }, l)));
+}
+
+function viewTrades() {
+  const list = DATA.trades.filter((t) => (ui.tradeFilter === "all" || t.strategy === ui.tradeFilter) && matches(t.symbol, t.strategy_name, t.side, t.reason));
+  const real = DATA.trades.filter((t) => t.side === "VENTE").reduce((a, t) => a + (t.result || 0), 0);
+  return [h("div", { class: "section-title" }, h("h1", {}, "Ordres"), h("span", { class: "faint" }, `Résultat réalisé net des ventes : ${smoney(real)}`)), banner(),
+    filterBar("tradeFilter"), h("div", { class: "card static" }, list.length ? tradesTable(list) : pendingList())];
+}
+
+function viewJournal() {
+  const list = DATA.journal.filter((j) => (ui.journalFilter === "all" || j.strategy === ui.journalFilter) && matches(j.text, j.strategy_name, j.kind));
+  return [h("div", { class: "section-title" }, h("h1", {}, "Journal des décisions"), h("span", { class: "faint" }, "Chaque décision est expliquée et datée")),
+    filterBar("journalFilter"), h("div", { class: "card static" }, list.length ? timeline(list) : h("div", { class: "empty" }, "Rien à afficher."))];
+}
+
+function viewMarket() {
+  const tiles = DATA.market.filter((m) => matches(m.symbol, m.name)).map((m) => h("div", { class: "card asset" },
+    h("div", { class: "card-head" }, h("div", {}, h("h2", {}, m.symbol), h("div", { class: "sub" }, m.name)),
+      m.above_sma200 === null ? null : h("span", { class: `chip ${m.above_sma200 ? "up" : "down"}` }, m.above_sma200 ? "▲ tendance haussière" : "▼ sous la MM200")),
+    h("div", { class: "px num" }, m.price === null ? "indisponible" : money(m.price, m.price > 1000 ? 0 : 2)),
+    h("div", { class: "chg" }, h("span", { class: tone(m.chg_1d_pct) }, `1 j ${pct(m.chg_1d_pct)}`), h("span", { class: tone(m.chg_1m_pct) }, `1 mois ${pct(m.chg_1m_pct, 1)}`),
+      h("span", { class: tone(m.chg_12m_pct) }, `12 mois ${pct(m.chg_12m_pct, 1)}`)),
+    h("div", { style: { marginTop: "10px" } }, spark(m.spark || [], m.above_sma200 ? "#34d399" : "#f87171", 220, 48)),
+    h("div", { class: "faint", style: { fontSize: "11px", marginTop: "6px" } }, `Moyenne 200 jours : ${m.sma200 ? money(m.sma200, 2) : "—"} · données du ${dFr(m.date)}`)));
+  return [h("div", { class: "section-title" }, h("h1", {}, "Marché"), h("span", { class: "faint" }, "Prix réels Yahoo Finance · rendements dividendes compris")), h("div", { class: "assets" }, tiles)];
+}
+
+function viewHealth() {
+  const Hh = DATA.health, st = DATA.settings;
+  const runs = Hh.recent_runs || [];
+  return [h("div", { class: "section-title" }, h("h1", {}, "Santé du système"), h("span", { class: `chip ${Hh.ok ? "up" : "warn"}` }, Hh.ok ? "● tout fonctionne" : "● à surveiller")), banner(),
+    h("div", { class: "grid" },
+      h("div", { class: "card span-6" }, h("h2", { style: { marginBottom: "12px" } }, "Exécution"), h("div", { class: "kv" }, [
+        ["Dernière exécution", timeFr(Hh.last_run)], ["Exécutions", Hh.runs_total], ["Programme", Hh.schedule], ["Source des prix", Hh.data_source],
+      ].map(([k, v]) => h("div", {}, h("small", {}, k), h("b", { style: { fontSize: "14px" } }, v))))),
+      h("div", { class: "card span-6" }, h("h2", { style: { marginBottom: "12px" } }, "Fraîcheur des données"),
+        h("div", { class: "kv" }, Object.entries(Hh.data_dates).map(([k, v]) => h("div", {}, h("small", {}, k), h("b", { class: v ? "" : "down", style: { fontSize: "14px" } }, v ? dFr(v) : "absente"))))),
+      h("div", { class: "card span-12" }, h("h2", { style: { marginBottom: "10px" } }, "Comment les chiffres sont produits"),
+        h("p", { class: "note" }, `Chaque stratégie part de ${money(st.capital)} fictifs. Les décisions sont prises sur des séances terminées, puis exécutées à l'ouverture suivante de Wall Street (bitcoin : au prix en direct). Chaque ordre paie ${nf(2).format(st.fee_pct)} % de frais et ${nf(2).format(st.slippage_pct)} % de glissement de prix. Les dividendes réellement versés sont encaissés. Si un prix manque, rien n'est exécuté : aucun chiffre n'est inventé. Tout l'historique (ordres, décisions, capital) est enregistré à chaque exécution et versionné dans GitHub.`),
+        st.repo_url ? h("p", { class: "note" }, h("a", { href: st.repo_url, target: "_blank", rel: "noopener", style: { color: "#9ec0ff" } }, "Voir le code et l'historique complet sur GitHub")) : null),
+      runsCard(runs))];
+}
+
+function runsCard(runs) {
+  if (!runs.length) return h("div", { class: "card span-12" }, h("h2", {}, "Dernières exécutions"), h("div", { class: "empty" }, "Aucune exécution."));
+  const head = h("thead", {}, h("tr", {}, h("th", {}, "Quand"), h("th", {}, "État"), h("th", { class: "r" }, "Ordres"), h("th", { class: "r" }, "Durée"), h("th", {}, "Remarques")));
+  const body = h("tbody", {}, runs.map((r) => h("tr", {},
+    h("td", {}, timeFr(r.ts)),
+    h("td", {}, h("span", { class: `chip ${r.ok ? "up" : "warn"}` }, r.ok ? "ok" : "à voir")),
+    h("td", { class: "r num" }, r.orders ?? "—"),
+    h("td", { class: "r num" }, `${r.duration_s ?? "—"} s`),
+    h("td", { class: "wrap" }, (r.errors || []).join(" · ") || r.error || ""))));
+  return h("div", { class: "card span-12" }, h("h2", { style: { marginBottom: "10px" } }, "Dernières exécutions"),
+    h("div", { class: "table-wrap" }, h("table", {}, head, body)));
+}
+
+/* ---------------------------------------------------------------- navigation et rendu */
+function route() {
+  const parts = location.hash.replace(/^#\/?/, "").split("/");
+  return { name: parts[0] || "vue", arg: parts[1] };
+}
+function render() {
+  if (!DATA) return;
+  charts.forEach((c) => c.destroy()); charts = [];
+  const r = route();
+  const views = { vue: viewOverview, classement: viewLeaderboard, strategie: () => viewStrategy(r.arg), positions: viewPositions,
+    ordres: viewTrades, journal: viewJournal, marche: viewMarket, sante: viewHealth };
+  const view = document.getElementById("view");
+  view.replaceChildren(...[(views[r.name] || viewOverview)()].flat(Infinity).filter(Boolean));
+  document.querySelectorAll("[data-route]").forEach((a) => a.classList.toggle("active", a.dataset.route === (r.name === "strategie" ? "classement" : r.name)));
+  window.scrollTo({ top: 0, behavior: "instant" in window ? "instant" : "auto" });
+}
+function chrome() {
+  document.getElementById("rail").replaceChildren(...NAV.map(([r, i, l]) => h("a", { href: `#/${r}`, "data-route": r, "aria-label": l }, icon(i), h("span", { class: "tip" }, l))));
+  const tb = document.getElementById("tabbar");
+  tb.replaceChildren(...TABS.map(([r, i, l]) => h("a", { href: `#/${r}`, "data-route": r }, h("span", { class: "tb-icon" }, icon(i)), l)));
+  const repo = DATA && DATA.settings.repo_url;
+  if (repo) tb.append(h("a", { class: "fab", href: `${repo}/actions/workflows/sorel.yml`, target: "_blank", rel: "noopener", title: "Lancer une exécution maintenant (GitHub)" }, "+"));
+}
+function embedded() {
+  // Les données sont intégrées dans la page à chaque exécution : elle s'affiche même si le réseau est instable.
+  const el = document.getElementById("sorel-data");
+  if (!el) return null;
+  try { return JSON.parse(el.textContent); } catch (e) { return null; }
+}
+function show() {
+  chrome();
+  document.getElementById("seasonLabel").textContent = `${DATA.season.name} · simulation sur le marché réel`;
+  document.getElementById("updated").textContent = `Mis à jour ${timeFr(DATA.generated_at)}`;
+  document.getElementById("statusDot").classList.toggle("bad", !DATA.health.ok);
+  render();
+}
+async function load() {
+  // Cherche une version plus récente ; en cas d'échec, la page garde ce qu'elle affiche déjà.
+  let fresh = null;
+  try {
+    const r = await fetch(`data/dashboard.json?t=${Date.now()}`, { cache: "no-store" });
+    if (r.ok) fresh = await r.json();
+  } catch (e) { fresh = null; }
+  if (fresh && fresh.season && (!DATA || fresh.generated_at > DATA.generated_at)) { DATA = fresh; show(); return; }
+  if (!DATA) {
+    document.getElementById("view").replaceChildren(h("div", { class: "card static empty" },
+      h("p", {}, "Connexion impossible pour le moment : les données n'ont pas pu être chargées."),
+      h("button", { class: "linkbtn", type: "button", onclick: () => load() }, "Réessayer")));
+  }
+}
+function start() {
+  DATA = embedded();
+  if (DATA && DATA.season) show(); else DATA = null;
+  load();
+}
+document.getElementById("search").addEventListener("input", (e) => {
+  ui.query = e.target.value;
+  if (!DATA) return;
+  if (["vue", "classement", "strategie", "sante"].includes(route().name) && ui.query.length > 1) location.hash = "#/journal";
+  else render();
+});
+window.addEventListener("hashchange", () => { if (DATA) render(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+// Démarrage après le chargement de la bibliothèque de graphiques (script « defer »).
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+
+</script>
 </body>
 </html>

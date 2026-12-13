@@ -317,3 +317,7 @@ tr:hover td { background: rgba(255, 255, 255, .025); }
   .board-foot div { padding: 8px; }
   .board-foot b { font-size: 13px; }
 }
+
+svg.ico { flex: none; width: 20px; height: 20px; }
+.banner svg.ico { width: 18px; height: 18px; }
+.mini .icon svg.ico { width: 28px; height: 28px; }

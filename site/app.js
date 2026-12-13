@@ -57,8 +57,8 @@ function append(el, kids) {
   }
 }
 function icon(name) {
-  const el = s("svg", { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": "2",
-    "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" });
+  const el = s("svg", { viewBox: "0 0 24 24", width: "20", height: "20", fill: "none", stroke: "currentColor", "stroke-width": "2",
+    "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true", class: "ico" });
   el.innerHTML = ICONS[name] || "";   // chaînes constantes ci-dessus, jamais des données
   return el;
 }
@@ -237,7 +237,7 @@ function viewOverview() {
     h("div", { class: "mini" },
       h("div", { class: "top" }, h("div", {}, h("h3", {}, "Risque"), h("small", { style: { color: "var(--text-3)" } }, "Pire baisse du capital")), h("div", { class: "toggle off" })),
       h("div", { style: { display: "grid", placeItems: "center" } }, dial(dd / 15)),
-      h("div", {}, h("b", { class: "num" }, plain(-dd, 2)), h("small", { style: { color: "var(--text-3)" } }, "  sur 15 % tolérés"))),
+      h("div", {}, h("b", { class: "num" }, dd > 0.005 ? `−${plain(dd, 2)}` : plain(0, 2)), h("small", { style: { color: "var(--text-3)" } }, "  sur 15 % tolérés"))),
     h("div", { class: "mini blue" },
       h("div", { class: "top" }, h("h3", {}, "Pilote auto"), h("div", { class: "toggle", style: { background: "rgba(255,255,255,.3)" } })),
       h("div", { class: "icon" }, icon("clock")),

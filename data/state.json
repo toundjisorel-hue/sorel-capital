@@ -1,7 +1,7 @@
 {
  "created": "2026-12-13T21:15:36+00:00",
- "last_run": "2026-12-14T00:04:53+00:00",
- "runs": 3,
+ "last_run": "2026-12-14T09:40:02+00:00",
+ "runs": 4,
  "season": {
   "end": "2027-02-14",
   "name": "Saison 1",
@@ -21,7 +21,7 @@
    "in_trend": false,
    "last_decision": "2026-12-12",
    "last_div_check": "2026-12-14",
-   "last_eval_bar": "2026-12-12",
+   "last_eval_bar": "2026-12-13",
    "pending": null
   },
   "ia": {

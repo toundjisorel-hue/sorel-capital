@@ -1,7 +1,7 @@
 {
  "created": "2026-12-13T21:15:36+00:00",
- "last_run": "2026-12-13T22:07:43+00:00",
- "runs": 2,
+ "last_run": "2026-12-14T00:04:53+00:00",
+ "runs": 3,
  "season": {
   "end": "2027-02-14",
   "name": "Saison 1",
@@ -20,11 +20,36 @@
    },
    "in_trend": false,
    "last_decision": "2026-12-12",
-   "last_div_check": "2026-12-13",
+   "last_div_check": "2026-12-14",
    "last_eval_bar": "2026-12-12",
    "pending": null
   },
   "ia": {
+   "ai_last": {
+    "conviction": 45,
+    "date": "2026-12-11",
+    "main_risk": "Le risque principal est que la Fed continue de durcir sa politique monétaire, provoquant une récession et une baisse supplémentaire des actifs risqués, mais mon portefeuille est protégé par les obligations.",
+    "model": "Groq qwen/qwen3.8-27b",
+    "news_count": 30,
+    "per_asset": {
+     "BTC-USD": "Effondrement de -42% sur 3 mois et volatilité de 78%, risque de ruine trop élevé.",
+     "DBC": "Baisse continue et corrélation négative avec la croissance, pas de signal d'achat.",
+     "EEM": "Correction sévère (-13% sur 3 mois) et volatilité extrême, à éviter.",
+     "EFA": "Performance inférieure aux US et volatilité élevée, pas de valeur ajoutée actuelle.",
+     "GLD": "Tendance baissière marquée (-14% à la MM200), le refuge n'est pas encore demandé.",
+     "IEF": "Obligations 7-10 ans offrant un rendement positif et une volatilité modérée.",
+     "SHY": "Quasi-liquidités pour préserver le capital et réduire la volatilité.",
+     "SPY": "Tendance baissière forte (-7% sur 1 mois) et écart négatif à la MM200, trop risqué.",
+     "TLT": "Exposition défensive aux long terme, légèrement sous-pondérée par rapport aux courtes durées.",
+     "VNQ": "Stable mais sans momentum, trop risqué par rapport aux obligations dans ce contexte de taux."
+    },
+    "summary": "Le marché est en correction profonde suite à la hausse des taux de la Fed et aux craintes sur l'IA, rendant les actions trop risquées. Je privilégie la sécurité et le rendement défensif via les obligations d'État et les trésors à court terme. Je conserve une forte position en liquidités pour rester agile en attendant un signal de stabilisation.",
+    "targets": {
+     "IEF": 0.2,
+     "SHY": 0.3,
+     "TLT": 0.1
+    }
+   },
    "book": {
     "cash": 5000.0,
     "dividends": 0.0,
@@ -34,9 +59,24 @@
     "realized": 0.0,
     "wins": 0
    },
-   "last_div_check": "2026-12-13",
+   "last_decision": "2026-12-11",
+   "last_div_check": "2026-12-14",
    "last_eval_bar": "2026-12-11",
-   "pending": null
+   "pending": {
+    "after": {
+     "IEF": "2026-12-11",
+     "SHY": "2026-12-11",
+     "TLT": "2026-12-11"
+    },
+    "created": "2026-12-14T00:04:53+00:00",
+    "created_bar": "2026-12-11",
+    "reason": "Le marché est en correction profonde suite à la hausse des taux de la Fed et aux craintes sur l'IA, rendant les actions trop risquées. Je privilégie la sécurité et le rendement défensif via les obligations d'État et les trésors à court terme. Je conserve une forte position en liquidités pour rester agile en attendant un signal de stabilisation. Portefeuille visé : SHY 30 %, IEF 20 %, TLT 10 % ; liquidités 40 %. (Conviction 45/100, modèle Groq qwen/qwen3.8-27b, 30 titres lus.)",
+    "targets": {
+     "IEF": 0.2,
+     "SHY": 0.3,
+     "TLT": 0.1
+    }
+   }
   },
   "momentum": {
    "book": {
@@ -50,7 +90,7 @@
    },
    "holding": "EFA",
    "last_decision": "2026-12-11",
-   "last_div_check": "2026-12-13",
+   "last_div_check": "2026-12-14",
    "last_eval_bar": "2026-12-11",
    "last_month": "2026-12",
    "pending": {
@@ -76,7 +116,7 @@
     "wins": 0
    },
    "last_decision": "2026-12-11",
-   "last_div_check": "2026-12-13",
+   "last_div_check": "2026-12-14",
    "last_eval_bar": "2026-12-11",
    "pending": {
     "after": {
@@ -101,7 +141,7 @@
     "wins": 0
    },
    "last_decision": "2026-12-11",
-   "last_div_check": "2026-12-13",
+   "last_div_check": "2026-12-14",
    "last_eval_bar": "2026-12-11",
    "last_month": "2026-12",
    "pending": {

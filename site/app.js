@@ -456,6 +456,7 @@ function viewHealth() {
     h("div", { class: "grid" },
       h("div", { class: "card span-6" }, h("h2", { style: { marginBottom: "12px" } }, "Exécution"), h("div", { class: "kv" }, [
         ["Dernière exécution", timeFr(Hh.last_run)], ["Exécutions", Hh.runs_total], ["Programme", Hh.schedule], ["Source des prix", Hh.data_source],
+        ["Rapport Telegram", Hh.telegram ? `${Hh.telegram.status} (${timeFr(Hh.telegram.ts)})` : "—"],
       ].map(([k, v]) => h("div", {}, h("small", {}, k), h("b", { style: { fontSize: "14px" } }, v))))),
       h("div", { class: "card span-6" }, h("h2", { style: { marginBottom: "12px" } }, "Fraîcheur des données"),
         h("div", { class: "kv" }, Object.entries(Hh.data_dates).map(([k, v]) => h("div", {}, h("small", {}, k), h("b", { class: v ? "" : "down", style: { fontSize: "14px" } }, v ? dFr(v) : "absente"))))),

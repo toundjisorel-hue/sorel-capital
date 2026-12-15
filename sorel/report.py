@@ -49,10 +49,15 @@ def compose(d: dict) -> str:
     return "\n".join(lines)
 
 
+last_status = ""  # résultat du dernier envoi, affiché dans la page « Santé du système »
+
+
 def send(text: str) -> bool:
+    global last_status
     token, chat = os.environ.get("TELEGRAM_BOT_TOKEN"), os.environ.get("TELEGRAM_CHAT_ID")
     if not token or not chat:
         log.info("Telegram non configuré : rapport non envoyé")
+        last_status = "non configuré"
         return False
     try:
         r = requests.post(f"https://api.telegram.org/bot{token}/sendMessage",
@@ -60,8 +65,11 @@ def send(text: str) -> bool:
                                 "disable_web_page_preview": True}, timeout=20)
         if r.status_code != 200:
             log.warning("Telegram a refusé le message (HTTP %s)", r.status_code)
+            last_status = f"refusé par Telegram (HTTP {r.status_code})"
             return False
+        last_status = "envoyé"
         return True
     except requests.RequestException as e:
         log.warning("Envoi Telegram impossible (%s)", type(e).__name__)
+        last_status = f"échec réseau ({type(e).__name__})"
         return False

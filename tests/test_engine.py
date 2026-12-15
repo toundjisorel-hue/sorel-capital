@@ -239,10 +239,16 @@ def test_one_telegram_report_per_trading_day(tmp_path, monkeypatch, full_bars):
     import sorel.__main__ as cli
     from sorel import data as sdata
     sent = []
-    monkeypatch.setattr(cli.report, "send", lambda text: sent.append(text) or True)
+    def fake_send(text):
+        sent.append(text)
+        cli.report.last_status = "envoyé"
+        return True
+    monkeypatch.setattr(cli.report, "send", fake_send)
     monkeypatch.setattr(cli, "_ai_decider", lambda: None)
     for hour, minute in ((21, 35), (22, 20), (23, 5)):
         monkeypatch.setattr(sdata, "fetch", lambda h=hour, mi=minute: market_at(full_bars, "2026-12-15", hour=h, minute=mi))
         monkeypatch.setattr(cli.data, "fetch", sdata.fetch)
         assert cli.cmd_run(type("A", (), {"no_telegram": False})()) == 0
     assert len(sent) == 1
+    from sorel import store
+    assert store.load_state()["telegram"]["status"] == "envoyé"   # le statut du seul envoi de la séance est conservé

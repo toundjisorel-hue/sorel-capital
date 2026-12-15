@@ -71,15 +71,20 @@ def cmd_run(args) -> int:
     store.append_jsonl(store.RUNS, [{"ts": ts, "ok": not errors, "orders": sum(f.side != "DIVIDENDE" for f in res.fills),
                                      "duration_s": round(time.time() - t0, 1), "errors": errors}])
     payload = dashboard.build(state, market, errors)
-    dashboard.write(payload)
     for j in res.journal:
         log.info("[%s] %s : %s", j["kind"], j["strategy"], j["text"])
     vdate = valuation_date(market.now)
-    if not args.no_telegram and (res.fills or state.get("last_report") != vdate):
+    if args.no_telegram:
+        state["telegram"] = {"ts": ts, "status": "désactivé pour cette exécution"}
+    elif res.fills or state.get("last_report") != vdate:
         # plusieurs exécutions par soir sont possibles (horaires de secours) : un seul rapport par jour de bourse
         if report.send(report.compose(payload)):
             state["last_report"] = vdate
-            store.save_state(state)
+        state["telegram"] = {"ts": ts, "status": report.last_status}
+    # sinon, le rapport de cette séance est déjà parti : on garde le statut de cet envoi
+    store.save_state(state)
+    payload["health"]["telegram"] = state.get("telegram")
+    dashboard.write(payload)
     log.info("Exécution terminée en %.1f s : %d ordre(s), capital %.2f $", time.time() - t0,
              sum(f.side != "DIVIDENDE" for f in res.fills), payload["holding"]["equity"])
     return 0

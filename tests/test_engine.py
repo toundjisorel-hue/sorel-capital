@@ -223,3 +223,26 @@ def test_order_decided_during_session_waits_for_next_open(full_bars):
     spy = [f for f in res.fills if f.symbol == "SPY" and f.strategy == "sp500"]
     assert spy and spy[0].date == "2026-12-15"
     assert spy[0].market_price == pytest.approx(full_bars["SPY"].loc["2026-12-15", "Open"])
+
+
+def test_valuation_dated_by_trading_session():
+    """Une exécution retardée en pleine nuit reste datée de la séance qu'elle évalue."""
+    from sorel.engine import valuation_date
+    assert valuation_date(datetime(2026, 12, 14, 21, 35, tzinfo=timezone.utc)) == "2026-12-14"   # 16 h 35 à New York
+    assert valuation_date(datetime(2026, 12, 15, 7, 48, tzinfo=timezone.utc)) == "2026-12-14"    # 2 h 48 : séance de lundi
+    assert valuation_date(datetime(2026, 12, 15, 5, 40, tzinfo=timezone.utc)) == "2026-12-14"    # horaire de rattrapage
+    assert valuation_date(datetime(2026, 12, 15, 15, 0, tzinfo=timezone.utc)) == "2026-12-15"    # séance de mardi ouverte
+
+
+def test_one_telegram_report_per_trading_day(tmp_path, monkeypatch, full_bars):
+    """Plusieurs exécutions le même soir : un seul rapport, sauf si de nouveaux ordres sont exécutés."""
+    import sorel.__main__ as cli
+    from sorel import data as sdata
+    sent = []
+    monkeypatch.setattr(cli.report, "send", lambda text: sent.append(text) or True)
+    monkeypatch.setattr(cli, "_ai_decider", lambda: None)
+    for hour, minute in ((21, 35), (22, 20), (23, 5)):
+        monkeypatch.setattr(sdata, "fetch", lambda h=hour, mi=minute: market_at(full_bars, "2026-12-15", hour=h, minute=mi))
+        monkeypatch.setattr(cli.data, "fetch", sdata.fetch)
+        assert cli.cmd_run(type("A", (), {"no_telegram": False})()) == 0
+    assert len(sent) == 1

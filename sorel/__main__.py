@@ -12,7 +12,7 @@ from datetime import datetime, timedelta, timezone
 import pandas as pd
 
 from . import config, dashboard, data, report, store
-from .engine import new_state, run_day
+from .engine import new_state, run_day, valuation_date
 
 SECRET_ENV = ("TELEGRAM_BOT_TOKEN", "GROQ_API_KEY", "GEMINI_API_KEY", "OPENROUTER_API_KEY")
 
@@ -74,8 +74,12 @@ def cmd_run(args) -> int:
     dashboard.write(payload)
     for j in res.journal:
         log.info("[%s] %s : %s", j["kind"], j["strategy"], j["text"])
-    if not args.no_telegram:
-        report.send(report.compose(payload))
+    vdate = valuation_date(market.now)
+    if not args.no_telegram and (res.fills or state.get("last_report") != vdate):
+        # plusieurs exécutions par soir sont possibles (horaires de secours) : un seul rapport par jour de bourse
+        if report.send(report.compose(payload)):
+            state["last_report"] = vdate
+            store.save_state(state)
     log.info("Exécution terminée en %.1f s : %d ordre(s), capital %.2f $", time.time() - t0,
              sum(f.side != "DIVIDENDE" for f in res.fills), payload["holding"]["equity"])
     return 0

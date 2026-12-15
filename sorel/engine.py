@@ -53,6 +53,17 @@ class DayResult:
                              "strategy": sid, "kind": kind, "text": text})
 
 
+def valuation_date(now: datetime) -> str:
+    """Jour de bourse que décrit une valorisation : la séance new-yorkaise du jour une fois ouverte, sinon la veille.
+
+    Une exécution retardée en pleine nuit reste ainsi rattachée à la séance qu'elle évalue.
+    """
+    ny = now.astimezone(NY)
+    if (ny.hour, ny.minute) < (9, 30):
+        ny -= timedelta(days=1)
+    return ny.strftime("%Y-%m-%d")
+
+
 def _session_opened(now: datetime) -> str | None:
     """Date (New York) de la séance du jour si Wall Street a déjà ouvert (9 h 30, jour de semaine).
 
@@ -69,6 +80,7 @@ def run_day(state: dict, market: Market, decide_ai=None) -> DayResult:
     now = market.now
     today = now.strftime("%Y-%m-%d")
     opened = _session_opened(now)
+    vdate = valuation_date(now)
     start = config.SEASON["start"]
     started = today >= start
     res = DayResult()
@@ -171,7 +183,7 @@ def run_day(state: dict, market: Market, decide_ai=None) -> DayResult:
         # 4) valorisation au prix du marché
         eq = book.equity(prices)
         res.equity_rows.append({
-            "date": today, "strategy": sid, "equity": round(eq, 4), "cash": round(book.cash, 4),
+            "date": vdate, "strategy": sid, "equity": round(eq, 4), "cash": round(book.cash, 4),
             "invested": round(book.market_value(prices), 4), "realized": round(book.realized, 4),
             "unrealized": round(book.unrealized(prices), 4), "fees": round(book.fees, 4),
             "dividends": round(book.dividends, 4),

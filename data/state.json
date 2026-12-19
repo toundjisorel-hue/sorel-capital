@@ -1,8 +1,8 @@
 {
  "created": "2026-12-13T21:15:36+00:00",
  "last_report": "2026-12-18",
- "last_run": "2026-12-19T01:59:40+00:00",
- "runs": 24,
+ "last_run": "2026-12-19T02:44:50+00:00",
+ "runs": 25,
  "season": {
   "end": "2027-02-14",
   "name": "Saison 1",
@@ -110,7 +110,7 @@
    "holding": "EFA",
    "last_decision": "2026-12-11",
    "last_div_check": "2026-12-19",
-   "last_eval_bar": "2026-12-17",
+   "last_eval_bar": "2026-12-18",
    "last_month": "2026-12",
    "pending": null
   },
@@ -153,7 +153,7 @@
    },
    "last_decision": "2026-12-11",
    "last_div_check": "2026-12-19",
-   "last_eval_bar": "2026-12-17",
+   "last_eval_bar": "2026-12-18",
    "last_month": "2026-12",
    "pending": null,
    "signal_state": {

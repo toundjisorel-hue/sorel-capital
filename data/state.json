@@ -1,8 +1,8 @@
 {
  "created": "2026-12-13T21:15:36+00:00",
- "last_report": "2026-12-17",
- "last_run": "2026-12-18T11:35:37+00:00",
- "runs": 21,
+ "last_report": "2026-12-18",
+ "last_run": "2026-12-19T00:50:59+00:00",
+ "runs": 22,
  "season": {
   "end": "2027-02-14",
   "name": "Saison 1",
@@ -21,30 +21,26 @@
    },
    "in_trend": false,
    "last_decision": "2026-12-12",
-   "last_div_check": "2026-12-18",
+   "last_div_check": "2026-12-19",
    "last_eval_bar": "2026-12-17",
    "pending": null
   },
   "ia": {
    "ai_last": {
     "conviction": 45,
-    "date": "2026-12-11",
-    "main_risk": "Le risque principal est que la Fed continue de durcir sa politique monétaire, provoquant une récession et une baisse supplémentaire des actifs risqués, mais mon portefeuille est protégé par les obligations.",
+    "date": "2026-12-18",
+    "main_risk": "Le risque principal est de rester sous-pondéré en actions si le marché rebondit brutalement en janvier, mais la discipline impose d'attendre une confirmation de tendance avant d'engager des capitaux.",
     "model": "Groq qwen/qwen3.8-27b",
     "news_count": 30,
     "per_asset": {
-     "BTC-USD": "Effondrement de -42% sur 3 mois et volatilité de 78%, risque de ruine trop élevé.",
-     "DBC": "Baisse continue et corrélation négative avec la croissance, pas de signal d'achat.",
-     "EEM": "Correction sévère (-13% sur 3 mois) et volatilité extrême, à éviter.",
-     "EFA": "Performance inférieure aux US et volatilité élevée, pas de valeur ajoutée actuelle.",
-     "GLD": "Tendance baissière marquée (-14% à la MM200), le refuge n'est pas encore demandé.",
-     "IEF": "Obligations 7-10 ans offrant un rendement positif et une volatilité modérée.",
-     "SHY": "Quasi-liquidités pour préserver le capital et réduire la volatilité.",
-     "SPY": "Tendance baissière forte (-7% sur 1 mois) et écart négatif à la MM200, trop risqué.",
-     "TLT": "Exposition défensive aux long terme, légèrement sous-pondérée par rapport aux courtes durées.",
-     "VNQ": "Stable mais sans momentum, trop risqué par rapport aux obligations dans ce contexte de taux."
+     "BTC-USD": "Effondrement des prix et volatilité extrême, trop risqué pour un gérant prudent.",
+     "GLD": "Tendance baissière forte (-16% sur 12 mois) et écart important à la moyenne, éviter.",
+     "IEF": "Stabilité relative et rendement supérieur aux liquidités, sans risque de taux majeur à court terme.",
+     "SHY": "Maintien du maximum autorisé pour sécuriser la liquidité et éviter les frais inutiles.",
+     "SPY": "Écart négatif à la MM200 et performance 3 mois faible, pas de signal d'achat.",
+     "TLT": "Exposition limitée aux long terme, prudente vu la volatilité et le contexte de politique monétaire."
     },
-    "summary": "Le marché est en correction profonde suite à la hausse des taux de la Fed et aux craintes sur l'IA, rendant les actions trop risquées. Je privilégie la sécurité et le rendement défensif via les obligations d'État et les trésors à court terme. Je conserve une forte position en liquidités pour rester agile en attendant un signal de stabilisation.",
+    "summary": "Je maintiens une posture défensive en fin d'année face à la volatilité accrue et aux signaux de surchauffe spéculative (comparaison 1929). L'absence de momentum positif sur les actions et la faiblesse de l'or rendent toute rotation risquée. Je privilégie la préservation du capital et la liquidité pour agir au premier signal de tendance claire en 2027.",
     "targets": {
      "IEF": 0.2,
      "SHY": 0.3,
@@ -76,10 +72,24 @@
     "realized": 0.0,
     "wins": 0
    },
-   "last_decision": "2026-12-11",
-   "last_div_check": "2026-12-18",
-   "last_eval_bar": "2026-12-11",
-   "pending": null
+   "last_decision": "2026-12-18",
+   "last_div_check": "2026-12-19",
+   "last_eval_bar": "2026-12-18",
+   "pending": {
+    "after": {
+     "IEF": "2026-12-18",
+     "SHY": "2026-12-18",
+     "TLT": "2026-12-18"
+    },
+    "created": "2026-12-19T00:50:59+00:00",
+    "created_bar": "2026-12-18",
+    "reason": "Je maintiens une posture défensive en fin d'année face à la volatilité accrue et aux signaux de surchauffe spéculative (comparaison 1929). L'absence de momentum positif sur les actions et la faiblesse de l'or rendent toute rotation risquée. Je privilégie la préservation du capital et la liquidité pour agir au premier signal de tendance claire en 2027. Portefeuille visé : SHY 30 %, IEF 20 %, TLT 10 % ; liquidités 40 %. (Conviction 45/100, modèle Groq qwen/qwen3.8-27b, 30 titres lus.)",
+    "targets": {
+     "IEF": 0.2,
+     "SHY": 0.3,
+     "TLT": 0.1
+    }
+   }
   },
   "momentum": {
    "book": {
@@ -99,8 +109,8 @@
    },
    "holding": "EFA",
    "last_decision": "2026-12-11",
-   "last_div_check": "2026-12-18",
-   "last_eval_bar": "2026-12-17",
+   "last_div_check": "2026-12-19",
+   "last_eval_bar": "2026-12-18",
    "last_month": "2026-12",
    "pending": null
   },
@@ -121,7 +131,7 @@
     "wins": 0
    },
    "last_decision": "2026-12-11",
-   "last_div_check": "2026-12-18",
+   "last_div_check": "2026-12-19",
    "last_eval_bar": "2026-12-11",
    "pending": null
   },
@@ -142,8 +152,8 @@
     "wins": 0
    },
    "last_decision": "2026-12-11",
-   "last_div_check": "2026-12-18",
-   "last_eval_bar": "2026-12-17",
+   "last_div_check": "2026-12-19",
+   "last_eval_bar": "2026-12-18",
    "last_month": "2026-12",
    "pending": null,
    "signal_state": {
@@ -160,7 +170,7 @@
  },
  "telegram": {
   "status": "envoyé",
-  "ts": "2026-12-18T00:56:19+00:00"
+  "ts": "2026-12-19T00:50:59+00:00"
  },
  "version": 2
 }

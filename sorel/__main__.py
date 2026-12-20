@@ -11,7 +11,7 @@ from datetime import datetime, timedelta, timezone
 
 import pandas as pd
 
-from . import config, dashboard, data, report, store
+from . import config, dashboard, data, italia, report, store, valuation
 from .engine import new_state, run_day, valuation_date
 
 SECRET_ENV = ("TELEGRAM_BOT_TOKEN", "GROQ_API_KEY", "GEMINI_API_KEY", "OPENROUTER_API_KEY")
@@ -62,9 +62,24 @@ def cmd_run(args) -> int:
     state = store.load_state() or new_state(market.now)
     res = run_day(state, market, decide_ai=_ai_decider())
     ts = market.now.isoformat(timespec="seconds")
-    store.save_state(state)
     store.append_trades(res.fills, ts)
-    store.upsert_equity(res.equity_rows)
+    try:
+        it_res = italia.run(state, market, res.decisions)
+        store.append_it_trades(it_res.fills, ts)
+        errors += it_res.alerts
+    except Exception as e:  # la version Italie ne doit jamais bloquer le championnat
+        log.exception("Version Italie en panne")
+        errors.append(f"Version Italie non mise à jour ({type(e).__name__}).")
+    store.save_state(state)
+    # registres de valorisation : chaque séance à sa clôture réelle, séances manquées rattrapées
+    for label, build, read, name in (("championnat", valuation.build_us, (store.read_trades, store.read_equity), store.EQUITY),
+                                     ("version Italie", valuation.build_it, (store.read_it_trades, store.read_it_equity),
+                                      store.IT_EQUITY)):
+        try:
+            store.write_equity(build(market, read[0](), read[1]()), name)
+        except Exception as e:  # une valorisation en panne garde le registre précédent, l'exécution continue
+            log.exception("Valorisation impossible (%s)", label)
+            errors.append(f"Valorisation {label} non mise à jour ({type(e).__name__}).")
     store.append_jsonl(store.JOURNAL, store.unseen_journal(res.journal))
     alerts = [j["text"] for j in res.journal if j["kind"] == "alerte"]
     errors += alerts
@@ -104,9 +119,12 @@ def cmd_backtest(args) -> int:
     from .engine import run_day as step
 
     log = logging.getLogger("sorel.backtest")
-    full = data.fetch(start=args.history)
+    full = data.fetch(start=args.history, europe=False)
     saved = dict(config.SEASON)
+    saved_div = {k: dict(v) for k, v in config.DIVISIONS.items()}
     config.SEASON["start"] = args.start
+    for d in config.DIVISIONS.values():
+        d["start"] = args.start
     state = new_state(datetime.now(timezone.utc))
     days = pd.date_range(args.start, args.end or datetime.now(timezone.utc).date().isoformat(), freq="D")
     rows, orders = [], {}
@@ -119,6 +137,8 @@ def cmd_backtest(args) -> int:
             if f.side != "DIVIDENDE":
                 orders[f.strategy] = orders.get(f.strategy, 0) + 1
     config.SEASON.update(saved)
+    for k, v in saved_div.items():
+        config.DIVISIONS[k].update(v)
     eq = pd.DataFrame(rows)
     out = {"period": {"start": args.start, "end": str(days[-1].date())},
            "generated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -126,22 +146,23 @@ def cmd_backtest(args) -> int:
                      f"frais {config.FEE_RATE * 100:.2f} %, glissement {config.SLIPPAGE * 100:.2f} %, dividendes inclus.",
            "strategies": {}}
     for sid, g in eq.groupby("strategy"):
-        if sid == "ia":
+        if config.strategy(sid)["kind"] == "ai":
             continue
+        capital = config.capital_of(sid)
         v = g.set_index(pd.to_datetime(g["date"]))["equity"].astype(float)
         v = v[v.index >= pd.Timestamp(args.start)]
         years = (v.index[-1] - v.index[0]).days / 365.25
         rets = v.pct_change().dropna()
-        cagr = (v.iloc[-1] / config.CAPITAL) ** (1 / years) - 1
+        cagr = (v.iloc[-1] / capital) ** (1 / years) - 1
         dd = (v / v.cummax() - 1).min()
         yearly = v.resample("YE").last().pct_change()
-        yearly.iloc[0] = v.resample("YE").last().iloc[0] / config.CAPITAL - 1
+        yearly.iloc[0] = v.resample("YE").last().iloc[0] / capital - 1
         two_m = (v.shift(-61) / v - 1).dropna()
         out["strategies"][sid] = {
             "cagr_pct": round(cagr * 100, 1), "max_dd_pct": round(dd * 100, 1),
             "vol_pct": round(rets.std() * np.sqrt(365) * 100, 1),
             "sharpe": round(rets.mean() / rets.std() * np.sqrt(365), 2) if rets.std() > 0 else None,
-            "x": round(v.iloc[-1] / config.CAPITAL, 2), "orders_per_year": round(orders.get(sid, 0) / years, 1),
+            "x": round(v.iloc[-1] / capital, 2), "orders_per_year": round(orders.get(sid, 0) / years, 1),
             "worst_year_pct": round(yearly.min() * 100, 1), "best_year_pct": round(yearly.max() * 100, 1),
             "two_months": {"p10_pct": round(two_m.quantile(0.10) * 100, 1), "median_pct": round(two_m.median() * 100, 1),
                            "p90_pct": round(two_m.quantile(0.90) * 100, 1),

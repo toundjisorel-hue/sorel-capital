@@ -29,7 +29,20 @@ class AIUnavailable(RuntimeError):
     pass
 
 
+_NEWS_CACHE: dict = {}
+
+
 def headlines(limit: int = 30, per_source: int = 6) -> list[dict]:
+    """Titres des 7 derniers jours ; lus une seule fois par exécution même si deux gérants IA décident."""
+    cached = _NEWS_CACHE.get("items")
+    if cached is not None and (datetime.now(timezone.utc) - _NEWS_CACHE["ts"]).total_seconds() < 900:
+        return cached
+    items = _headlines(limit, per_source)
+    _NEWS_CACHE.update({"items": items, "ts": datetime.now(timezone.utc)})
+    return items
+
+
+def _headlines(limit: int, per_source: int) -> list[dict]:
     import feedparser
     cutoff = datetime.now(timezone.utc) - timedelta(days=7)
     out = []
@@ -61,9 +74,9 @@ def _pct(x) -> str:
     return "n/d" if x is None or (isinstance(x, float) and math.isnan(x)) else f"{x * 100:+.1f}%"
 
 
-def market_table(market: Market) -> str:
+def market_table(market: Market, universe: list[str] | None = None) -> str:
     lines = ["symbole | actif | prix | 1 sem. | 1 mois | 3 mois | 12 mois (div. inclus) | écart à la MM200 | volatilité 1 mois"]
-    for sym in config.AI_UNIVERSE:
+    for sym in universe or config.AI_UNIVERSE:
         bar = market.last_bar(sym)
         if bar is None:
             continue
@@ -95,17 +108,36 @@ SYSTEM = (
     "Tu écris en français."
 )
 
+SYSTEM_OFF = (
+    "Tu es le gérant IA offensif de Sorel Capital. Ta division joue la croissance : tu affrontes, sur le marché réel, "
+    "un S&P 500 avec levier ×2 filtré par la tendance, une rotation mensuelle vers les 3 actifs les plus forts, un "
+    "bitcoin filtré et le S&P 500. C'est une simulation avec de l'argent fictif, mais les prix, les frais et les "
+    "résultats sont réels : ton portefeuille sera exécuté à l'ouverture du prochain jour de bourse. Ton objectif : "
+    "battre nettement le S&P 500 sur la saison. Tu acceptes la volatilité, tu concentres le portefeuille sur les "
+    "meilleures opportunités (secteurs forts, Nasdaq, bitcoin, levier via SSO quand la tendance est solide), mais tu "
+    "évites la ruine : jamais tout sur un actif en chute libre, et tu sais te mettre à l'abri quand le marché casse. "
+    "Tu n'inventes aucune donnée. Chaque changement coûte 0,15 % de frais et glissement. Tu écris en français."
+)
 
-def build_prompt(market: Market, weights: dict, equity: float, news: list[dict]) -> str:
+PROFILES = {
+    "prudent": {"universe": config.AI_UNIVERSE, "max_weight": config.AI_MAX_WEIGHT, "system": SYSTEM,
+                "leverage": "pas de levier"},
+    "offensive": {"universe": config.AI_OFF_UNIVERSE, "max_weight": config.AI_OFF_MAX_WEIGHT, "system": SYSTEM_OFF,
+                  "leverage": "levier uniquement via SSO (S&P 500 ×2)"},
+}
+
+
+def build_prompt(market: Market, weights: dict, equity: float, news: list[dict], profile: str = "prudent") -> str:
+    prof = PROFILES[profile]
     port = ", ".join(f"{s} {w * 100:.0f}%" for s, w in sorted(weights.items(), key=lambda x: -x[1])) or "100% liquidités"
     news_txt = "\n".join(f"- [{n['date']} · {n['source']}] {n['title']}" for n in news) or "- (aucune actualité récupérée)"
     return (
         f"Date des dernières clôtures : {market.last_date('SPY').strftime('%d/%m/%Y') if market.last_date('SPY') is not None else 'n/d'}.\n"
         f"Ton capital actuel : {equity:,.0f} $. Ton portefeuille actuel : {port}.\n\n"
-        f"MARCHÉ (données réelles Yahoo Finance) :\n{market_table(market)}\n\n"
+        f"MARCHÉ (données réelles Yahoo Finance) :\n{market_table(market, prof['universe'])}\n\n"
         f"ACTUALITÉ DES 7 DERNIERS JOURS :\n{news_txt}\n\n"
-        "RÈGLES : uniquement des achats (pas de vente à découvert, pas de levier) ; uniquement les symboles du "
-        f"tableau ; chaque poids entre 0 et {config.AI_MAX_WEIGHT:.2f} ; somme des poids ≤ 1 ; le reste est en "
+        f"RÈGLES : uniquement des achats (pas de vente à découvert ; {prof['leverage']}) ; uniquement les symboles du "
+        f"tableau ; chaque poids entre 0 et {prof['max_weight']:.2f} ; somme des poids ≤ 1 ; le reste est en "
         "liquidités (rendement nul).\n"
         'Réponds avec ce JSON : {"weights": {"SYMBOLE": poids}, "conviction": 0-100, '
         '"summary": "3 phrases maximum qui expliquent ta stratégie de la semaine", '
@@ -113,7 +145,8 @@ def build_prompt(market: Market, weights: dict, equity: float, news: list[dict])
     )
 
 
-def validate(raw: dict) -> dict[str, float]:
+def validate(raw: dict, profile: str = "prudent") -> dict[str, float]:
+    prof = PROFILES[profile]
     w = raw.get("weights") if isinstance(raw, dict) else None
     if not isinstance(w, dict):
         raise AIUnavailable("réponse sans poids")
@@ -122,7 +155,7 @@ def validate(raw: dict) -> dict[str, float]:
         sym = str(sym).upper().strip()
         if sym == "BTC":
             sym = "BTC-USD"
-        if sym not in config.AI_UNIVERSE:
+        if sym not in prof["universe"]:
             continue
         try:
             v = float(val)
@@ -130,7 +163,7 @@ def validate(raw: dict) -> dict[str, float]:
             continue
         if v > 1.5:            # le modèle a répondu en pourcentage
             v /= 100
-        v = max(0.0, min(config.AI_MAX_WEIGHT, v))
+        v = max(0.0, min(prof["max_weight"], v))
         if v >= 0.02:
             clean[sym] = v
     total = sum(clean.values())
@@ -139,7 +172,7 @@ def validate(raw: dict) -> dict[str, float]:
     return {s: round(v, 4) for s, v in clean.items()}
 
 
-def decide(state: dict, market: Market, weights: dict) -> Decision | None:
+def decide(state: dict, market: Market, weights: dict, profile: str = "prudent", capital: float | None = None) -> Decision | None:
     last = market.last_date("SPY")
     if last is None:
         return None
@@ -147,13 +180,13 @@ def decide(state: dict, market: Market, weights: dict) -> Decision | None:
     if not should_decide(state, bar_date):
         return None
     book = state.get("book", {})
-    equity = float(book.get("cash", config.CAPITAL)) + sum(
+    equity = float(book.get("cash", capital or config.CAPITAL)) + sum(
         p["qty"] * (market.live_price(s)[0] or p["avg_cost"]) for s, p in book.get("positions", {}).items())
     news = headlines()
-    raw, model = llm.ask_json(SYSTEM, build_prompt(market, weights, equity, news))
+    raw, model = llm.ask_json(PROFILES[profile]["system"], build_prompt(market, weights, equity, news, profile))
     if raw is None:
         raise AIUnavailable("aucun modèle n'a répondu (clés absentes, quota ou panne)")
-    targets = validate(raw)
+    targets = validate(raw, profile)
     conviction = raw.get("conviction")
     summary = str(raw.get("summary", "")).strip()[:600] or "Pas d'explication fournie."
     invested = sum(targets.values())

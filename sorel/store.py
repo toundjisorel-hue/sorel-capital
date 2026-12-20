@@ -16,8 +16,12 @@ TRADES = "trades.csv"
 EQUITY = "equity.csv"
 JOURNAL = "journal.jsonl"
 RUNS = "runs.jsonl"
+IT_TRADES = "italia_trades.csv"      # version achetable en Italie (euros)
+IT_EQUITY = "italia_equity.csv"
 TRADE_FIELDS = ["run", "date", "strategy", "symbol", "side", "qty", "price", "market_price", "notional",
                 "fee", "realized", "reason", "source"]
+IT_TRADE_FIELDS = ["run", "date", "strategy", "symbol", "side", "qty", "price", "market_price", "notional",
+                   "fee", "realized", "tax", "carry", "reason", "source"]
 
 
 def _dir() -> Path:
@@ -42,25 +46,43 @@ def save_state(state: dict):
     _atomic_write(_dir() / STATE, json.dumps(state, ensure_ascii=False, indent=1, sort_keys=True))
 
 
-def append_trades(fills, run_ts: str):
-    p = _dir() / TRADES
+def _append_csv(name: str, fields: list[str], fills, run_ts: str):
+    if not fills:
+        return
+    p = _dir() / name
     new = not p.exists()
     with p.open("a", encoding="utf-8", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=TRADE_FIELDS)
+        w = csv.DictWriter(f, fieldnames=fields)
         if new:
             w.writeheader()
         for fl in fills:
             row = fl.row()
             row["run"] = run_ts
-            w.writerow({k: row.get(k, "") for k in TRADE_FIELDS})
+            w.writerow({k: row.get(k, "") for k in fields})
 
 
-def read_trades() -> list[dict]:
-    p = _dir() / TRADES
+def _read_csv(name: str) -> list[dict]:
+    p = _dir() / name
     if not p.exists():
         return []
     with p.open(encoding="utf-8", newline="") as f:
         return list(csv.DictReader(f))
+
+
+def append_trades(fills, run_ts: str):
+    _append_csv(TRADES, TRADE_FIELDS, fills, run_ts)
+
+
+def read_trades() -> list[dict]:
+    return _read_csv(TRADES)
+
+
+def append_it_trades(fills, run_ts: str):
+    _append_csv(IT_TRADES, IT_TRADE_FIELDS, fills, run_ts)
+
+
+def read_it_trades() -> list[dict]:
+    return _read_csv(IT_TRADES)
 
 
 def upsert_equity(rows: list[dict]):
@@ -76,6 +98,18 @@ def upsert_equity(rows: list[dict]):
 
 def read_equity() -> pd.DataFrame:
     p = _dir() / EQUITY
+    return pd.read_csv(p) if p.exists() else pd.DataFrame()
+
+
+def write_equity(df: pd.DataFrame, name: str = EQUITY):
+    """Réécrit le registre de valorisation (reconstruit séance par séance à partir du registre des ordres)."""
+    if df is None or df.empty:
+        return
+    _atomic_write(_dir() / name, df.to_csv(index=False))
+
+
+def read_it_equity() -> pd.DataFrame:
+    p = _dir() / IT_EQUITY
     return pd.read_csv(p) if p.exists() else pd.DataFrame()
 
 

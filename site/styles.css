@@ -321,3 +321,12 @@ tr:hover td { background: rgba(255, 255, 255, .025); }
 svg.ico { flex: none; width: 20px; height: 20px; }
 .banner svg.ico { width: 18px; height: 18px; }
 .mini .icon svg.ico { width: 28px; height: 28px; }
+
+/* Version Italie */
+.it-rows { display: flex; flex-direction: column; gap: 10px; }
+.it-row { display: grid; grid-template-columns: minmax(90px, 1.2fr) 1fr 1fr; gap: 10px; align-items: center; padding: 10px 12px;
+  border-radius: 14px; background: rgba(255, 255, 255, .045); }
+.it-row b { display: block; font-size: 14px; }
+.it-row small { display: block; font-size: 11px; margin-top: 2px; }
+.it-row .r { text-align: right; }
+.side.DIVIDENDE, .side.BOLLO { color: var(--text-2); }

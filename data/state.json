@@ -1,8 +1,8 @@
 {
  "created": "2026-12-13T21:15:36+00:00",
  "last_report": "2026-12-24",
- "last_run": "2026-12-25T01:39:27+00:00",
- "runs": 52,
+ "last_run": "2026-12-25T02:36:34+00:00",
+ "runs": 53,
  "season": {
   "end": "2027-02-14",
   "name": "Saison 1",
@@ -96,7 +96,7 @@
    "holding": "EFA",
    "last_decision": "2026-12-11",
    "last_div_check": "2026-12-25",
-   "last_eval_bar": "2026-12-23",
+   "last_eval_bar": "2026-12-24",
    "last_month": "2026-12",
    "pending": null
   },
@@ -123,37 +123,30 @@
   },
   "tendance": {
    "book": {
-    "cash": 0.0,
+    "cash": -0.0,
     "dividends": 0.0,
-    "fees": 4.9950049950049955,
-    "losses": 0,
+    "fees": 6.236975409721191,
+    "losses": 1,
     "positions": {
      "SHY": {
       "avg_cost": 81.45070866394043,
       "opened": "2026-12-14",
-      "qty": 61.32549460820549
+      "qty": 53.659807782179804
+     },
+     "VNQ": {
+      "avg_cost": 97.25860408401489,
+      "opened": "2026-12-24",
+      "qty": 6.3785022208919475
      }
     },
-    "realized": 0.0,
+    "realized": -2.7694318101686566,
     "wins": 0
    },
    "last_decision": "2026-12-22",
    "last_div_check": "2026-12-25",
-   "last_eval_bar": "2026-12-23",
+   "last_eval_bar": "2026-12-24",
    "last_month": "2026-12",
-   "pending": {
-    "after": {
-     "SHY": "2026-12-23",
-     "VNQ": "2026-12-23"
-    },
-    "created": "2026-12-24T01:45:10+00:00",
-    "created_bar": "2026-12-23",
-    "reason": "Immobilier (VNQ) repasse au-dessus de sa moyenne 200 jours (96,06 contre 95,09) → achat.",
-    "targets": {
-     "SHY": 0.875,
-     "VNQ": 0.125
-    }
-   },
+   "pending": null,
    "signal_state": {
     "DBC": false,
     "EEM": false,
@@ -168,7 +161,7 @@
  },
  "telegram": {
   "status": "envoyé",
-  "ts": "2026-12-25T01:39:27+00:00"
+  "ts": "2026-12-25T02:36:34+00:00"
  },
  "version": 2
 }

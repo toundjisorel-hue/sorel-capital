@@ -77,15 +77,11 @@ def cmd_run(args) -> int:
     payload = dashboard.build(state, market, errors)
     for j in res.journal:
         log.info("[%s] %s : %s", j["kind"], j["strategy"], j["text"])
-    # plusieurs exécutions par soir sont prévues (horaires de secours) : un seul rapport par séance, sauf nouvel ordre
-    mark = f"{payload['as_of']}|{market.last_date('SPY')}"
-    fresh = any(j["kind"] in ("decision", "execution") for j in res.journal)
+    # plusieurs exécutions par nuit sont prévues (horaires de secours) : « deliver » n'écrit que s'il y a du nouveau
     if args.no_telegram:
         state["telegram"] = {"ts": ts, "status": "désactivé pour cette exécution"}
-    elif fresh or state.get("last_report") != mark:
-        if report.send(report.compose(payload)):
-            state["last_report"] = mark
-        state["telegram"] = {"ts": ts, "status": report.last_status}
+    else:
+        report.deliver(state, payload, res.journal, orders, market.now)
     store.save_json(store.STATE, state)
     payload["health"]["telegram"] = state.get("telegram")
     dashboard.write(payload)

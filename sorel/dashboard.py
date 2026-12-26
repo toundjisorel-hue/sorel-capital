@@ -12,7 +12,7 @@ import numpy as np
 from . import config, signals, store, verdict
 from .broker import Book
 from .data import ROME, Market
-from .engine import closes, orders_from
+from .engine import closes, next_open, orders_from
 from .valuation import day_before
 
 
@@ -114,7 +114,7 @@ def build(state: dict, market: Market, errors: list[str] | None = None) -> dict:
             "series": [{"d": str(r["date"]), "v": _r(r["equity"]), "n": _r(r["net"])} for r in rows],
             "model": None if targets is None else [{"asset": a, "w": w} for a, w in targets.items()] +
                      ([{"asset": "cash", "w": _r(1 - sum(targets.values()), 4)}] if sum(targets.values()) < 0.995 else []),
-            "pending": {"eligible": pend["eligible"], "orders": orders_from(pend, book, prices)} if pend else None,
+            "pending": {"eligible": next_open(pend["eligible"]), "orders": orders_from(pend, book, prices)} if pend else None,
             "last_decision": next((j for j in reversed(journal) if j["strategy"] == sid and j["kind"] == "decision"), None),
             "watch": [p["trend"] for p in cfg.get("parts", []) if "trend" in p], "history": history.get("strategies", {}).get(sid),
             "ai": st.get("ai_last"),
@@ -154,7 +154,7 @@ def build(state: dict, market: Market, errors: list[str] | None = None) -> dict:
         "health": {"last_run": state.get("last_run"), "runs_total": state.get("runs", 0), "ok": not errors, "errors": errors or [],
                    "source": market.source, "products": products, "missing": [config.ASSETS[a]["short"] for a, d in products.items() if d is None],
                    "repaired": sorted({d for v in market.repaired.values() for d in v if d >= day_before(config.SEASON["start"])}),
-                   "runs": list(reversed(runs))[:20], "schedule": "Chaque soir entre 22 h 35 et 0 h 50, rattrapage à 6 h 40",
+                   "runs": list(reversed(runs))[:20], "schedule": "Chaque nuit, en général entre 1 h et 5 h, puis un rattrapage vers midi",
                    "telegram": state.get("telegram")},
         "settings": {"capital": config.CAPITAL, "fee": config.FEE, "slip_etf": config.SLIPPAGE["etf"] * 100, "slip_btc": config.SLIPPAGE["btc"] * 100,
                      "band_pct": config.REBALANCE_BAND * 100, "tax_etf": config.TAX["etf"] * 100, "tax_btc": config.TAX["btc"] * 100,

@@ -235,12 +235,12 @@ def reuse(daily: pd.DataFrame, saved: dict[str, list]) -> tuple[pd.DataFrame, li
 
 
 def repaired_rows(market: "Market", since: str) -> dict[str, dict[str, list]]:
-    """Journées reconstituées à conserver dans le dépôt, depuis `since`."""
+    """Journées reconstituées à conserver dans le dépôt, depuis `since`. Jamais la journée en cours : elle est incomplète."""
     out: dict[str, dict[str, list]] = {}
     for t, days in market.repaired.items():
-        df = market.bars.get(t)
+        df = market.completed(t)
         for day in days:
-            if day >= since and df is not None and pd.Timestamp(day) in df.index:
+            if day >= since and pd.Timestamp(day) in df.index:
                 r = df.loc[pd.Timestamp(day)]
                 out.setdefault(t, {})[day] = [round(float(r[k]), 6) for k in ("Open", "High", "Low", "Close", "Volume")]
     return out

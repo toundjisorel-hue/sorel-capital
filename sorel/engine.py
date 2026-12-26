@@ -42,6 +42,25 @@ def eligible_day(created: datetime) -> str:
     return max(d.isoformat(), config.SEASON["start"])
 
 
+def _easter(year: int) -> date:
+    a, b, c = year % 19, year // 100, year % 100
+    h = (19 * a + b - b // 4 - (b - (b + 8) // 25 + 1) // 3 + 15) % 30
+    k = (32 + 2 * (b % 4) + 2 * (c // 4) - h - c % 4) % 7
+    m = (a + 11 * h + 22 * k) // 451
+    return date(year, (h + k - 7 * m + 114) // 31, (h + k - 7 * m + 114) % 31 + 1)
+
+
+def next_open(day: str) -> str:
+    """Prochain jour d'ouverture de Xetra à partir de `day`, pour l'affichage. L'exécution, elle, suit les séances réelles."""
+    d = date.fromisoformat(day)
+    while True:
+        e = _easter(d.year)
+        closed = {(1, 1), (5, 1), (12, 24), (12, 25), (12, 26), (12, 31)}
+        if d.weekday() < 5 and (d.month, d.day) not in closed and d not in (e - timedelta(days=2), e + timedelta(days=1)):
+            return d.isoformat()
+        d += timedelta(days=1)
+
+
 def _settle(sid: str, st: dict, book: Book, market: Market, now: datetime, res: DayResult):
     """Exécute l'ordre en attente à la première ouverture de Xetra où tous les produits concernés ont coté."""
     pend = st.get("pending")
@@ -208,4 +227,4 @@ def orders_from(pending: dict, book: Book, prices: dict[str, float]) -> list[dic
     return [{"asset": f.asset, "side": f.side, "amount": round(f.amount, 2)} for f in fills if f.asset != "cash"]
 
 
-__all__ = ["Decision", "share", "run_day", "new_state", "eligible_day", "orders_from", "describe", "closes"]
+__all__ = ["Decision", "share", "run_day", "new_state", "eligible_day", "next_open", "orders_from", "describe", "closes"]

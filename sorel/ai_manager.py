@@ -10,7 +10,7 @@ import requests
 from . import config, llm
 from .data import Market
 from .signals import ok
-from .strategies import DataMissing, Decision, share, short
+from .strategies import DataMissing, Decision, fr, share, short
 
 log = logging.getLogger("sorel.ai")
 FEEDS = [
@@ -102,7 +102,7 @@ def build_prompt(cfg: dict, market: Market, weights: dict, value: float, news: l
     news_txt = "\n".join(f"- [{n['date']} · {n['source']}] {n['title']}" for n in news) or "- (aucune actualité récupérée)"
     lev = "levier uniquement avec sp500x2" if "sp500x2" in prof["universe"] else "pas de levier"
     return (
-        f"Dernières clôtures : {market.last_date('SPY')}. Ton capital : {value:,.0f} €. Ton portefeuille actuel : {port}.\n\n"
+        f"Dernières clôtures : {market.last_date('SPY')}. Ton capital : {fr(value)} €. Ton portefeuille actuel : {port}.\n\n"
         f"MARCHÉ (données réelles Yahoo Finance, rendements en dollars, dividendes compris) :\n{market_table(market, prof['universe'])}\n\n"
         f"ACTUALITÉ DES 7 DERNIERS JOURS :\n{news_txt}\n\n"
         f"RÈGLES : uniquement des achats ({lev}) ; uniquement les codes du tableau ; chaque poids entre 0 et {prof['max_weight']:.2f} ; "
@@ -112,16 +112,29 @@ def build_prompt(cfg: dict, market: Market, weights: dict, value: float, news: l
     )
 
 
+ALIAS = {"btc": "bitcoin", "btc-usd": "bitcoin", "spy": "sp500", "gold": "or", "qqq": "nasdaq"}
+WAITING = {"cash", "liquidites", "liquidités", "compte", "compte rémunéré", "compte remunere"}
+
+
+def _asset(code) -> str:
+    a = str(code).lower().strip()
+    return ALIAS.get(a, a)
+
+
+def usable(raw: dict, profile: str) -> bool:
+    """Réponse exploitable : des poids, et au moins un code connu (tout garder en attente est un choix valable)."""
+    w = raw.get("weights") if isinstance(raw, dict) else None
+    return isinstance(w, dict) and (not w or any(_asset(c) in WAITING or _asset(c) in config.AI[profile]["universe"] for c in w))
+
+
 def validate(raw: dict, profile: str) -> dict[str, float]:
     prof = config.AI[profile]
     w = raw.get("weights") if isinstance(raw, dict) else None
     if not isinstance(w, dict):
         raise AIUnavailable("réponse sans poids")
-    alias = {"btc": "bitcoin", "btc-usd": "bitcoin", "spy": "sp500", "gold": "or", "qqq": "nasdaq"}
     clean = {}
     for code, val in w.items():
-        a = str(code).lower().strip()
-        a = alias.get(a, a)
+        a = _asset(code)
         try:
             v = float(val)
         except (TypeError, ValueError):
@@ -155,7 +168,8 @@ def decide(cfg: dict, st: dict, market: Market, weights: dict, value: float) -> 
     if not should_decide(st, bar):
         return None
     news = headlines()
-    raw, model = llm.ask_json(SYSTEM[cfg["profile"]], build_prompt(cfg, market, weights, value, news))
+    raw, model = llm.ask_json(SYSTEM[cfg["profile"]], build_prompt(cfg, market, weights, value, news),
+                              check=lambda r: usable(r, cfg["profile"]))
     if raw is None:
         raise AIUnavailable("aucun modèle n'a répondu (clés absentes, quota ou panne)")
     targets = validate(raw, cfg["profile"])

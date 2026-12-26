@@ -4,7 +4,7 @@ Des stratégies d'investissement testées avec de l'**argent fictif**, sur le **
 **achetables depuis l'Italie**. Saison du 28 décembre 2026 au 28 février 2027.
 
 - Dashboard : https://toundjisorel-hue.github.io/sorel-capital/
-- Rapport Telegram chaque soir, avec les ordres simulés et leur ISIN.
+- Telegram : un message quand un ordre est décidé ou passé (sans son la nuit), et le bilan complet chaque samedi.
 - Simulation pédagogique, pas un conseil d'investissement.
 
 ## Comment ça marche

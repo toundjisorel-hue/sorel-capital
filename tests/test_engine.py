@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sorel import ai_manager, config, dashboard, data, engine, italia, report, signals, store, strategies, valuation, verdict
+from sorel import ai_manager, config, dashboard, data, engine, italia, llm, report, signals, store, strategies, valuation, verdict
 from sorel.broker import Book
 from sorel.data import ROME, Market
 
@@ -429,3 +429,167 @@ def test_aucun_secret_dans_les_logs(monkeypatch, caplog):
     rec = logging.LogRecord("x", logging.INFO, "", 0, "clé %s", ("gsk_tres_secret_123",), None)
     Redact().filter(rec)
     assert "secret" not in rec.getMessage()
+
+
+# ---------------------------------------------------------------- modèles d'IA : quota, panne, réponse inutilisable
+class Reply:
+    def __init__(self, status, body=None, wait=None):
+        self.status_code, self.body, self.headers = status, body, {} if wait is None else {"retry-after": wait}
+
+    def json(self):
+        if self.body is None:
+            raise ValueError("vide")
+        return self.body
+
+
+def answer(text):
+    return Reply(200, {"choices": [{"finish_reason": "stop", "message": {"content": text}}]})
+
+
+@pytest.fixture
+def web(monkeypatch):
+    """Faux services : `web.queue` donne les réponses dans l'ordre, `web.asked` garde les modèles interrogés."""
+    class Web:
+        queue, asked, slept = [], [], []
+    w = Web()
+    w.queue, w.asked, w.slept = [], [], []
+
+    def post(url, headers=None, json=None, timeout=None):
+        w.asked.append((json or {}).get("model") or url.split("/models/")[-1].split(":")[0])
+        r = w.queue.pop(0)
+        if isinstance(r, Exception):
+            raise r
+        return r
+    for k in ("GROQ_API_KEY", "GEMINI_API_KEY", "OPENROUTER_API_KEY"):
+        monkeypatch.setenv(k, "cle-de-test-" + k.lower())
+    monkeypatch.setattr(llm.requests, "post", post)
+    monkeypatch.setattr(llm, "_sleep", w.slept.append)
+    return w
+
+
+def test_quota_par_minute_on_patiente_puis_le_meme_modele_repond(web):
+    web.queue = [Reply(429, {"error": {"code": "rate_limit_exceeded"}}, "12.5"), answer('<think>hum {x}</think> Voici : {"weights": {"or": 0.3}}')]
+    raw, name = llm.ask_json("s", "p")
+    assert raw == {"weights": {"or": 0.3}} and web.asked == [llm.GROQ_MODELS[0]] * 2 and web.slept == [13.5] and llm.GROQ_MODELS[0] in name
+
+
+def test_quota_du_jour_ou_modele_disparu_on_passe_au_suivant(web):
+    web.queue = [Reply(429, {"error": {"code": "rate_limit_exceeded"}}, "3600"), Reply(404, {"error": {"status": "NOT_FOUND"}}), Reply(503),
+                 Reply(200, {"candidates": [{"finishReason": "STOP", "content": {"parts": [{"text": "{je réfléchis", "thought": True}, {"text": '{"weights": {}}'}]}}]})]
+    raw, name = llm.ask_json("s", "p")
+    assert raw == {"weights": {}} and web.slept == [] and web.asked == llm.GROQ_MODELS + llm.GEMINI_MODELS and name.startswith("Gemini")
+
+
+def test_reponse_illisible_ou_sans_poids_connu_on_passe_au_suivant(web):
+    web.queue = [Reply(200, {"error": "surcharge"}), answer("désolé, pas de JSON"), llm.requests.ConnectionError(), Reply(200, {"candidates": []}),
+                 answer('{"weights": {"tesla": 1}}')]
+    assert llm.ask_json("s", "p", check=lambda r: ai_manager.usable(r, "prudent")) == (None, None) and len(web.asked) == len(llm.chain())
+    assert ai_manager.usable({"weights": {}}, "prudent") and ai_manager.usable({"weights": {"liquidités": 1}}, "prudent")
+    assert not ai_manager.usable({"weights": [1]}, "prudent") and not ai_manager.usable({"weights": {"sp500x2": 1}}, "prudent")
+
+
+def test_les_cles_ne_sortent_jamais_dans_les_journaux(web, caplog):
+    web.queue = [Reply(401, {"error": {"message": "Invalid API key cle-de-test-groq_api_key", "code": "invalid_api_key"}})] * 9
+    with caplog.at_level("INFO"):
+        assert llm.ask_json("s", "p") == (None, None)
+    assert "invalid_api_key" in caplog.text and "cle-de-test" not in caplog.text
+
+
+# ---------------------------------------------------------------- Telegram : quand écrire, et quoi
+def sent(monkeypatch, ok=True):
+    out = []
+    monkeypatch.setattr(report, "send", lambda text, quiet=False: out.append((text, quiet)) or ok)
+    return out
+
+
+def deliver(state, m, journal=(), orders=0, errors=None, now=None):
+    d = dashboard.build(state, m, errors)
+    report.deliver(state, d, list(journal), orders, now or m.now)
+    return d
+
+
+def test_telegram_silence_en_semaine_et_bilan_le_samedi(monkeypatch):
+    out = sent(monkeypatch)
+    m0 = market(at("2026-12-28"))
+    store.save_json(store.HISTORY, HIST)
+    state = engine.new_state(at("2026-12-26", 3))
+    m = Market(bars=m0.bars, now=at("2026-12-26", 3))
+    r = engine.run_day(state, m)
+    deliver(state, m, r.journal)
+    assert len(out) == 1 and "Ordres simulés prêts" in out[0][0] and out[0][1] is True               # la nuit : sans son
+    state, m = play(m0, ["2026-12-28"], state)
+    trades = store.read_trades()
+    note = [j for j in store.read_jsonl(store.JOURNAL) if j["kind"] == "execution"]
+    deliver(state, m, note, orders=len(trades))
+    assert len(out) == 2 and "Ordres passés" in out[1][0] and "Achat Or" in out[1][0]
+    state, m = play(m0, ["2026-12-29", "2026-12-30", "2026-12-31"], state)
+    deliver(state, m)
+    assert len(out) == 2                                                                              # rien ne bouge : rien n'est envoyé
+    sat = Market(bars=m0.bars, now=at("2027-01-02", 12))
+    store.write_equity(valuation.build(sat, store.read_trades(), store.read_equity()))
+    for hour in (3, 12, 14):
+        deliver(state, sat, now=at("2027-01-02", hour))
+    deliver(state, sat, now=at("2027-01-03", 12))
+    assert len(out) == 3 and "bilan de la semaine" in out[2][0] and out[2][1] is False                # une fois, en journée
+    assert "Actifs depuis le départ" in out[2][0] and "Cette semaine" in out[2][0]
+
+
+def test_telegram_message_refuse_renvoye_et_panne_signalee_une_fois_par_jour(monkeypatch):
+    m0 = market(at("2026-12-28"))
+    state, m = play(m0, ["2026-12-27", "2026-12-28", "2026-12-29"])
+    out = sent(monkeypatch, ok=False)
+    deliver(state, m, orders=2)
+    assert state["unsent"] is True and len(out) == 1
+    out = sent(monkeypatch)
+    deliver(state, m)
+    deliver(state, m)
+    assert state["unsent"] is False and len(out) == 1
+    night, noon = at("2026-12-30", 3), at("2026-12-30", 13)
+    for now in (night, noon, at("2026-12-30", 14)):
+        deliver(state, m, errors=["Cours <absents>"], now=now)
+    assert len(out) == 2 and "Cours &lt;absents&gt;" in out[1][0] and state["last_alert"] == "2026-12-30"
+
+
+def test_telegram_verdicts_une_seule_fois_a_la_fin(monkeypatch):
+    out = sent(monkeypatch)
+    m0 = market(at("2026-12-28"))
+    store.save_json(store.HISTORY, HIST)
+    state, m = play(m0, ["2026-12-27", "2026-12-28", "2027-02-26", "2027-03-01"])
+    deliver(state, m)
+    deliver(state, m, orders=1)
+    assert len(out) == 1 and "les verdicts" in out[0][0] and out[0][0].count(" net. <b>") == len(config.STRATEGIES) - 1
+
+
+def test_telegram_ordres_du_vendredi_dans_le_bilan_du_samedi(monkeypatch):
+    out = sent(monkeypatch)
+    m0 = market(at("2026-12-28"))
+    state, m = play(m0, ["2026-12-27", "2026-12-28"])
+    fri = Market(bars=m0.bars, now=at("2027-01-09", 3))                                               # nuit de vendredi à samedi
+    def ai(cfg, st, mk, w, v):
+        return strategies.Decision({"or": .3}, "choix") if cfg["id"] == "ia" else None
+    r = engine.run_day(state, fri, decide_ai=ai, ledger=store.read_trades())
+    deliver(state, fri, r.journal)
+    assert out == [] and state["unsent"] is True
+    deliver(state, fri, now=at("2027-01-09", 13))
+    deliver(state, fri, now=at("2027-01-10", 13))
+    assert len(out) == 1 and "prêts pour lundi 11/01 à 9 h" in out[0][0] and "Gérant IA prudent : achat Or" in out[0][0] and state["unsent"] is False
+
+
+def test_prochaine_ouverture_de_xetra():
+    for day, want in {"2026-12-26": "2026-12-28", "2026-12-31": "2027-01-04", "2027-01-09": "2027-01-11", "2027-01-12": "2027-01-12",
+                      "2027-03-26": "2027-03-30", "2026-04-03": "2026-04-07", "2025-04-18": "2025-04-22"}.items():
+        assert engine.next_open(day) == want
+
+
+def test_variation_de_la_semaine():
+    x = {"series": [{"d": "2026-12-27", "v": 5000}, {"d": "2026-12-30", "v": 5050}, {"d": "2027-01-04", "v": 5000}, {"d": "2027-01-08", "v": 5151}]}
+    assert report.week_pct(x, "2027-01-08") == pytest.approx(2.0)
+    assert report.week_pct({"series": x["series"][:2]}, "2026-12-30") == pytest.approx(1.0) and report.week_pct({"series": []}, "2026-12-30") is None
+
+
+def test_journee_en_cours_jamais_memorisee():
+    m = market(at("2026-12-29", 13))
+    m.repaired = {"SXR8.DE": ["2026-12-28", "2026-12-29"]}
+    assert list(data.repaired_rows(m, "2026-12-28")["SXR8.DE"]) == ["2026-12-28"]
+    m.now = at("2026-12-29", 22)
+    assert list(data.repaired_rows(m, "2026-12-28")["SXR8.DE"]) == ["2026-12-28", "2026-12-29"]

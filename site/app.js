@@ -8,6 +8,7 @@ const ICONS = {
   swap: '<path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/>',
   book: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5M8 7h7"/>',
   pulse: '<path d="M3 12h4l2-5 4 10 2-5h6"/>',
+  shield: '<path d="M12 3l8 3v6c0 5-3.4 8-8 9-4.6-1-8-4-8-9V6z"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   shield: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/>',
   layers: '<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/>',
@@ -15,7 +16,7 @@ const ICONS = {
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.1.9-1.1 1.7M12 17h.01"/>',
 };
 const NAV = [["vue", "home", "Vue d'ensemble"], ["classement", "trophy", "Classement"], ["actifs", "layers", "Actifs"], ["simulateur", "calc", "Simulateur"],
-  ["ordres", "swap", "Ordres"], ["journal", "book", "Journal"], ["methode", "help", "Méthode"], ["sante", "pulse", "Santé du système"]];
+  ["ordres", "swap", "Ordres"], ["journal", "book", "Journal"], ["methode", "help", "Méthode"], ["attaques", "shield", "Attaques"], ["sante", "pulse", "Santé du système"]];
 const TABS = [["vue", "home", "Vue"], ["classement", "trophy", "Classement"], ["actifs", "layers", "Actifs"], ["simulateur", "calc", "Simulateur"], ["methode", "help", "Méthode"]];
 const KIND = { decision: "décision", execution: "exécution", dividende: "dividende", alerte: "alerte" };
 
@@ -197,7 +198,7 @@ function viewOverview() {
       h("div", { class: "tile" }, h("b", { class: "num" }, pct(b.pnl_pct)), h("span", {}, "S&P 500 gardé")), h("div", { class: "tile" }, h("b", { class: "num" }, f.orders), h("span", {}, "ordres passés"))));
   const ready = f.pending && f.pending.orders.length;
   const todo = card("span-7", ready ? `Ordres prêts pour le ${dShort(f.pending.eligible)}` : "Ce soir : rien à faire", ready ? `Ce que ${f.name} va acheter ou vendre à 9 h, à l'ouverture` : `${f.name} garde ses lignes. Un message Telegram part dès que ça change.`, null,
-    ready ? orderLines(f) : null, h("div", { class: "watch-title" }, "Les signaux surveillés chaque soir"), h("div", { class: "watches" }, watch(["sp500", "nasdaq", "bitcoin"])));
+    ready ? orderLines(f) : null, h("div", { class: "watch-title" }, "Les signaux surveillés chaque soir"), h("div", { class: "watches" }, watch(["sp500", "bitcoin"])));
   const board = card("span-7", "Classement", "Gain net : frais payés et impôt italien déduit, comme si tout était vendu", go("#/classement", "Tout voir"), leaderboard());
   const A = DATA.assets.filter((a) => !a.id.endsWith("x2")), pick = [...A.slice(0, 4), ...A.slice(-3)];
   const assets = card("span-5", "Actifs du moment", "Les plus forts, puis les plus faibles", go("#/actifs", "Tous"), h("div", { class: "mini-assets" }, pick.map((a) => h("a", { href: "#/actifs", class: "ma" }, h("b", {}, a.short), lights(a), chip(a.label, a.tone)))));
@@ -206,7 +207,9 @@ function viewOverview() {
   const dec = card("span-6", "Dernières décisions", "Pourquoi chaque stratégie agit", go("#/journal", "Journal"), DATA.journal.length ? timeline(DATA.journal.filter((j) => j.kind !== "execution").slice(0, 4)) : h("div", { class: "empty" }, "Aucune décision pour l'instant."));
   const tr = DATA.trades.filter((t) => t.side !== "TIMBRE").slice(0, 6);
   const ord = card("span-6", "Derniers ordres", "Exécutés aux prix réels de Xetra", go("#/ordres", "Tous"), tr.length ? tradeCards(tr) : h("div", { class: "empty" }, `Premiers ordres le ${dShort(S.start)} à 9 h.`));
-  return [banner(), h("div", { class: "grid" }, hero, todo, board, assets, evo, dec, ord)];
+  const last = (DATA.attacks || [])[0];
+  const hit = last ? card("span-12", "Dernière attaque contre le projet", `${dFr(last.date)} · on cherche exprès ce qui peut le faire échouer`, go("#/attaques", `Les ${DATA.attacks.length}`), h("div", { class: "attack-head" }, h("b", {}, last.title), attackChip(last)), note(last.result)) : null;
+  return [banner(), h("div", { class: "grid" }, hero, todo, board, assets, evo, dec, ord, hit)];
 }
 
 function verdictChip(x) { const v = x.verdict || {}; return chip(v.label, v.tone); }
@@ -238,7 +241,7 @@ function viewStrategy(id) {
   const head = h("div", { class: "card span-12 static" }, h("div", { class: "strat-top" }, mono(x, "54px"), h("div", { class: "who" }, h("b", { style: { fontSize: "20px" } }, x.name), h("small", {}, `Risque ${x.risk}`)),
     h("div", { style: { textAlign: "right" } }, h("div", { class: "big num" }, eur(x.equity)), chipPct(x.pnl_pct))), h("p", { class: "note", style: { fontSize: "13px" } }, x.pitch));
   const ver = v.checks.length ? card("span-7", v.final ? "Verdict final" : "Verdict en construction", v.final ? "Règles fixées avant le départ" : `Verdict définitif le ${dShort(DATA.season.end)}, avec des règles fixées avant le départ`, verdictChip(x),
-    h("div", { class: "checks" }, v.checks.map((c) => h("div", { class: "check" }, h("span", { class: `tick ${c.ok === null ? "" : c.ok ? "ok" : c.mid ? "mid" : "ko"}`, "aria-label": c.ok === null ? "sans avis" : c.ok ? "réussi" : c.mid ? "partiel" : "raté" }, c.ok === null ? "?" : c.ok ? "✓" : c.mid ? "~" : "✕"), h("div", {}, h("b", {}, c.title), h("p", {}, c.text)))))) : null;
+    h("div", { class: "checks" }, v.checks.map((c) => h("div", { class: "check" }, h("span", { class: `tick ${c.ok === null ? "" : c.ok ? "ok" : c.mid ? "mid" : "ko"}`, "aria-label": c.ok === null ? "sans avis" : c.ok ? "réussi" : c.mid ? "partiel" : "raté" }, c.info ? "i" : c.ok === null ? "?" : c.ok ? "✓" : c.mid ? "~" : "✕"), h("div", {}, h("b", {}, c.title), h("p", {}, c.text)))))) : null;
   const nums = card(v.checks.length ? "span-5" : "span-12", "Chiffres clés", "En euros, à la dernière clôture", null, kv([["Net si tout est vendu", `${eur(x.net, 2)} (${pct(x.net_pct)})`, tone(x.net_pct)], ["Face au S&P 500 gardé", x.benchmark ? "—" : pct(x.vs_bench), tone(x.vs_bench)], ["Investi", plain(x.invested_pct, 0)],
     ["Sur le compte rémunéré", eur(x.waiting)], ["Frais payés", eur(x.fees, 2)], ["Impôts retenus", eur(x.taxes, 2)], ["Impôt si tout est vendu", eur(x.latent_tax, 2)], ["Pire baisse", pct(x.max_dd_pct, 1)]]));
   const pend = x.pending && x.pending.orders.length ? card("span-12", `Ordres prêts pour le ${dShort(x.pending.eligible)}`, "Montants calculés avec les dernières clôtures", null, orderLines(x)) : null;
@@ -249,7 +252,8 @@ function viewStrategy(id) {
     : x.ai ? card("span-5", "Le raisonnement de l'IA", `${x.ai.model || ""} · ${x.ai.news_count || 0} titres de presse lus`, null, note(x.ai.summary), x.ai.main_risk ? note(h("b", {}, "Risque principal : "), x.ai.main_risk) : null) : null;
   const h2 = H && H.horizon ? H.horizon["42"] : null;
   const past = H ? card("span-12", "Son passé, rejoué avec les mêmes règles", `Du ${dFr(H.from)}/${H.from.slice(0, 4)} au ${dFr(H.to)}/${H.to.slice(0, 4)}, en euros, frais et impôts italiens déduits`, null,
-    kv([["Gain net par an", pct(H.net_cagr, 1), tone(H.net_cagr)], ["Pire baisse", pct(H.max_dd, 1), "down"], ["Pire année", `${pct(H.worst_year.pct, 1)} (${H.worst_year.year})`], ["Meilleure année", `${pct(H.best_year.pct, 1)} (${H.best_year.year})`], ["12 mois gagnants", `${num(H.months12_positive)} % du temps`], ["Ordres par an", num(H.orders_per_year, 1)], H.since_2018 ? ["Depuis 2018 seulement", `${pct(H.since_2018.net_cagr, 1)} par an`] : null]),
+    kv([["Gain net par an", pct(H.net_cagr, 1), tone(H.net_cagr)], ["Pire baisse", pct(H.max_dd, 1), "down"], ["Pire année", `${pct(H.worst_year.pct, 1)} (${H.worst_year.year})`], ["Meilleure année", `${pct(H.best_year.pct, 1)} (${H.best_year.year})`], ["12 mois gagnants", `${num(H.months12_positive)} % du temps`], ["Ordres par an", num(H.orders_per_year, 1)], H.since_2018 ? ["Depuis 2018 seulement", `${pct(H.since_2018.net_cagr, 1)} par an`] : null,
+      H.five && !nil(H.five.ahead) ? ["Devant le S&P 500 sur 5 ans", `${H.five.ahead} fois sur 100`] : null, H.five ? ["Pire période de 5 ans", `${pct(H.five.worst, 1)} par an`, tone(H.five.worst)] : null, H.bubble ? ["Bulle de 2000", pct(H.bubble.max_dd, 1), "down"] : null]),
     h2 && !x.benchmark ? [h("h3", { class: "h3" }, "À quoi s'attendre sur 2 mois"), rangeBar([h2.p10, h2.p90], x.pnl_pct || 0), note(`8 fois sur 10, elle a fini entre ${pct(h2.p10, 1)} et ${pct(h2.p90, 1)} ; gagnante ${h2.positive} % du temps ; pire cas ${pct(h2.worst, 1)}. Trait blanc : la saison en cours. Le passé ne garantit pas la suite.`)] : null, yearsTable(x)) : null;
   const chart = card("span-12 static", "Évolution en %", null, x.benchmark ? null : legend([x.color, x.name], [null, "S&P 500 gardé"]), seriesChart(x.benchmark ? [{ label: x.name, data: x.series, cap: x.capital, color: x.color }] : [{ label: x.name, data: x.series, cap: x.capital, color: x.color }, { label: "S&P 500 gardé", data: b.series, cap: b.capital, color: "#9c9c9c", dash: true }]));
   const js = DATA.journal.filter((j) => j.strategy === id).slice(0, 10), ts = DATA.trades.filter((t) => t.strategy === id).slice(0, 20);
@@ -310,21 +314,31 @@ function viewJournal() {
 
 function viewMethod() {
   const S = DATA.settings, P = DATA.past, tested = DATA.strategies.filter((x) => x.history).sort((a, b) => b.history.net_cagr / -b.history.max_dd - a.history.net_cagr / -a.history.max_dd);
-  const row = (n, y, o, c) => h("tr", { class: c || "" }, h("td", {}, n), h("td", { class: `r num ${tone(y.net_cagr)}` }, pct(y.net_cagr, 1)), h("td", { class: "r num" }, pct(y.max_dd, 0)), h("td", { class: "r num" }, num(o, 1)));
+  const worst = (y) => Math.min(y.max_dd, y.bubble ? y.bubble.max_dd : 0);
+  const row = (n, y, o, c) => h("tr", { class: c || "" }, h("td", {}, n), h("td", { class: `r num ${tone(y.net_cagr)}` }, pct(y.net_cagr, 1)), h("td", { class: "r num" }, pct(worst(y), 0)), h("td", { class: "r num" }, y.five && !nil(y.five.ahead) ? `${y.five.ahead} %` : "—"));
   return [h("div", { class: "section-title" }, h("h1", {}, "Méthode"), h("span", { class: "faint" }, "Comment les chiffres sont produits")), h("div", { class: "grid" },
     card("span-6", "Comment ça marche", null, null, h("ol", { class: "steps" },
       h("li", {}, h("b", {}, "Argent fictif, marché réel. "), `Chaque stratégie reçoit ${eur(S.capital)} fictifs. Les prix sont ceux de Xetra, jour après jour.`),
       h("li", {}, h("b", {}, "Le soir, elle décide. "), "Après la clôture de Wall Street, elle regarde le marché et choisit de garder, d'acheter ou de vendre."),
       h("li", {}, h("b", {}, "Le lendemain à 9 h, elle exécute. "), "Au vrai prix d'ouverture, avec les frais. Si un prix manque, rien n'est exécuté : aucun chiffre n'est inventé."),
-      h("li", {}, h("b", {}, "À la fin, on tranche. "), `Le ${dShort(DATA.season.end)}, chaque stratégie reçoit son verdict, selon des règles fixées avant le départ : son passé, et sa saison en direct.`))),
+      h("li", {}, h("b", {}, "À la fin, on tranche. "), `Le ${dShort(DATA.season.end)}, chaque stratégie reçoit son verdict. Son passé répond à deux questions : rapporte-t-elle plus que le S&P 500 gardé, et protège-t-elle dans les krachs ? Le direct vérifie seulement qu'elle se comporte normalement, car deux mois ne prouvent presque rien.`))),
     card("span-6", "Les conditions simulées", "Celles d'un compte Trade Republic en Italie", null, kv([["Frais", `${eur(S.fee)} par ordre`], ["Écart de prix", `${num(S.slip_etf, 2)} %`], ["Écart sur le bitcoin", `${num(S.slip_btc, 1)} %`], ["Impôt sur les gains d'ETF", `${num(S.tax_etf)} %`], ["Impôt sur le bitcoin", `${num(S.tax_btc)} %`], ["Timbre", "0,2 % par an"]]),
       note("L'argent en attente suit le rendement réel d'un ETF monétaire en euros (XEON), proche du taux que verse le compte. L'or est un ETC : ses gains peuvent effacer d'anciennes pertes, contrairement aux ETF.")),
-    card("span-12 static", "Ce que montre le passé", P.from ? `De fin ${P.from.slice(0, 4)} à fin ${P.to.slice(0, 4)}, en euros, frais et impôts italiens déduits (bitcoin compté depuis 2018 seulement)` : null, null,
-      h("div", { class: "table-wrap" }, h("table", { class: "tight" }, h("thead", {}, h("tr", {}, h("th", {}, "Stratégie"), h("th", { class: "r" }, "Net par an"), h("th", { class: "r" }, "Pire baisse"), h("th", { class: "r" }, "Ordres par an"))),
+    card("span-12 static", "Ce que montre le passé", P.from ? `De fin ${P.from.slice(0, 4)} à fin ${P.to.slice(0, 4)}, en euros, frais et impôts italiens déduits (bitcoin compté depuis 2018 seulement). Pire chute : bulle Internet de 2000 comprise` : null, null,
+      h("div", { class: "table-wrap" }, h("table", { class: "tight" }, h("thead", {}, h("tr", {}, h("th", {}, "Stratégie"), h("th", { class: "r" }, "Net par an"), h("th", { class: "r" }, "Pire chute"), h("th", { class: "r" }, "Devant le S&P sur 5 ans"))),
         h("tbody", {}, tested.map((x) => row(h("a", { href: `#/strategie/${x.id}` }, h("span", { style: { color: x.color } }, "● "), x.name), x.history, x.history.orders_per_year)), P.retired.filter((r) => !nil(r.net_cagr)).map((r) => row([r.name, h("span", { class: "faint" }, " (retirée)")], r, r.orders_per_year, "faint"))))),
       note("La leçon : en Italie, acheter et vendre souvent coûte cher, car chaque gain d'ETF vendu paie 26 % et une perte ne l'efface jamais. Les stratégies gardées bougent peu. ", h("b", {}, "Tendance 8 actifs"), " et ", h("b", {}, "Double momentum"), ", de la première saison, ont été retirées pour cette raison."),
       note("Ces résultats supposent des règles appliquées sans faute et un passé favorable aux actions américaines et à l'or. Ils ne garantissent rien pour 2027.")),
-    card("span-12", "Pour aller plus loin", null, null, h("div", { class: "filters" }, go("#/ordres", "Tous les ordres"), go("#/journal", "Journal des décisions"), go("#/sante", "Santé du système")), note("Simulation pédagogique, pas un conseil d'investissement. Sorel Capital n'est pas un conseiller financier agréé.")))];
+    card("span-12", "Pour aller plus loin", null, null, h("div", { class: "filters" }, go("#/attaques", "Carnet des attaques"), go("#/ordres", "Tous les ordres"), go("#/journal", "Journal des décisions"), go("#/sante", "Santé du système")), note("Simulation pédagogique, pas un conseil d'investissement. Sorel Capital n'est pas un conseiller financier agréé.")))];
+}
+
+const attackChip = (a) => chip(a.status, { "réparée": "up", "a résisté": "blue", "ouverte": "warn" }[a.status] || "");
+function viewAttacks() {
+  const A = DATA.attacks || [], n = (st) => A.filter((a) => a.status === st).length;
+  return [h("div", { class: "section-title" }, h("h1", {}, "Attaques"), h("span", { class: "faint" }, "On cherche exprès ce qui peut faire échouer le projet")), h("div", { class: "grid" },
+    card("span-12", "Bilan des attaques", "Trois fois par semaine, le projet est attaqué sous un angle nouveau, sur de vraies données", null, kv([["Attaques menées", A.length], ["Failles réparées", n("réparée"), "up"], ["Attaques repoussées", n("a résisté")], ["Encore ouvertes", n("ouverte"), n("ouverte") ? "down" : ""], ["Limites connues", n("limite connue")]]),
+      note("Pendant la saison, les stratégies et les règles ne bougent plus, sinon le test ne prouverait rien. Les bonnes idées attendent la saison suivante.")),
+    A.map((a) => card("span-6", a.title, `${dFr(a.date)} · gravité ${a.level}`, attackChip(a), h("div", { class: "attack" }, h("p", {}, h("b", {}, "L'attaque. "), a.attack), h("p", {}, h("b", {}, "Le résultat. "), a.result), h("p", {}, h("b", {}, "La suite. "), a.action)))))];
 }
 
 function viewHealth() {
@@ -337,7 +351,7 @@ function viewHealth() {
 }
 
 /* ---------------------------------------------------------------- navigation et rendu */
-const VIEWS = { vue: viewOverview, classement: viewLeaderboard, strategie: viewStrategy, actifs: viewAssets, simulateur: viewSimulator, ordres: viewTrades, journal: viewJournal, methode: viewMethod, sante: viewHealth };
+const VIEWS = { vue: viewOverview, classement: viewLeaderboard, strategie: viewStrategy, actifs: viewAssets, simulateur: viewSimulator, ordres: viewTrades, journal: viewJournal, methode: viewMethod, attaques: viewAttacks, sante: viewHealth };
 function route() { const p = location.hash.replace(/^#\/?/, "").split("/"); return { name: VIEWS[p[0]] ? p[0] : "vue", arg: p[1] }; }
 function render(keep) {
   if (!DATA) return;

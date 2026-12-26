@@ -8,6 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "data" / "2027"          # la première saison, en dollars, reste archivée telle quelle dans data/
 SITE_DATA = ROOT / "site" / "data"
+ATTACKS = ROOT / "docs" / "attaques.json"  # carnet des attaques : les failles cherchées exprès
 
 SEASON = {
     "id": "2027",
@@ -109,7 +110,6 @@ EU_START = "2025-06-01"
 # Marge de 3 % (5 % pour le bitcoin) : 2 à 4 changements par an seulement, donc peu d'impôts et peu de frais.
 TRENDS = {
     "sp500": {"signal": "SPY", "n": 200, "band": 0.03},
-    "nasdaq": {"signal": "QQQ", "n": 200, "band": 0.03},
     "bitcoin": {"signal": "BTC-USD", "n": 200, "band": 0.05},
 }
 
@@ -132,9 +132,10 @@ STRATEGIES = [
      "pitch": "30 % S&P 500, 30 % or, et 40 % de S&P 500 ×2 seulement quand la tendance est bonne. "
               "Sinon, ces 40 % attendent sur le compte rémunéré."},
     {"id": "turbo", "name": "Sorel Turbo", "mono": "T", "kind": "mix", "color": "#ff5c8a", "risk": "offensif",
-     "parts": [{"w": 0.20, "hold": "nasdaq"}, {"w": 0.40, "trend": "nasdaq", "on": "nasdaqx2"}, {"w": 0.30, "hold": "or"},
+     "rev": 2,               # 26/12/2026 : le Nasdaq ×2, qui perdait 54 % dans la bulle de 2000, remplacé par le S&P 500 ×2
+     "parts": [{"w": 0.20, "hold": "nasdaq"}, {"w": 0.40, "trend": "sp500", "on": "sp500x2"}, {"w": 0.30, "hold": "or"},
                {"w": 0.10, "trend": "bitcoin", "on": "bitcoin"}],
-     "pitch": "La version musclée : 20 % Nasdaq, 30 % or, 40 % de Nasdaq ×2 et 10 % de bitcoin, ces deux derniers "
+     "pitch": "La version musclée : 20 % Nasdaq, 30 % or, 40 % de S&P 500 ×2 et 10 % de bitcoin, ces deux derniers "
               "seulement quand leur tendance est bonne."},
     {"id": "moteur", "name": "S&P ×2 filtré", "mono": "×2", "kind": "mix", "color": "#7c5cff", "risk": "très offensif",
      "parts": [{"w": 1.0, "trend": "sp500", "on": "sp500x2"}],

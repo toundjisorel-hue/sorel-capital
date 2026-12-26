@@ -19,6 +19,8 @@ from .signals import trend_states
 
 log = logging.getLogger("sorel.backtest")
 START, BTC_START = "2005-12-01", "2018-01-02"
+BUBBLE = ("2000-03-24", "2002-12-31")                          # éclatement de la bulle Internet, du sommet à fin 2002
+LONG = {"sp500": "^GSPC", "nasdaq": "^NDX", "or": "GC=F"}      # séries plus anciennes que les ETF, pour cette période seulement
 # frottement annuel du produit européen par rapport à l'ETF américain
 DRAG = {"sp500": .0025, "nasdaq": .0025, "smallcaps": .003, "monde": .001, "emergents": 0, "oblig10": 0, "oblig20": 0, "or": -.0025,
         "matieres": -.004, "immobilier": .005, "tech": .003, "energie": .006, "finance": .004, "sante": .003, "industrie": .003,
@@ -157,6 +159,54 @@ class Bench:
         return {"curve": pd.Series(curve, index=self.cal[i0:i1]), "net_end": curve[-1] - latent, "orders": orders}
 
 
+def five_years(b: Bench, dec: list, start: str = START) -> np.ndarray:
+    """Argent récupéré après 5 ans, tout vendu et impôt payé, pour un départ toutes les 21 séances."""
+    i0, day = int(b.cal.searchsorted(pd.Timestamp(start))), lambda i: b.cal[i].strftime("%Y-%m-%d")
+    return np.array([b.run(dec, day(i), day(i + 1260))["net_end"] for i in range(i0, len(b.cal) - 1261, 21)]) / config.CAPITAL
+
+
+def bubble(hist: dict[str, pd.DataFrame], parts: list[dict]) -> dict | None:
+    """Pire chute dans l'éclatement de la bulle Internet, en dollars, sans frais ni impôt. Le bitcoin n'existait pas : sa part attend."""
+    cal = hist["^GSPC"]["1998":"2010"].index
+    fill = lambda t: hist[t]["Close"].reindex(hist[t].index.union(cal)).ffill().reindex(cal)
+    rf = fill("^IRX") / 100 / 252
+    r = {a: fill(t).pct_change().fillna(0) + {"sp500": .015, "nasdaq": .001, "or": 0}[a] / 252 for a, t in LONG.items()}
+    x, used = 0.0, 0.0
+    for p in parts:
+        base = p["trend"] if "trend" in p else p["hold"]
+        if base not in r:
+            if base == "bitcoin":
+                continue
+            return None
+        if "hold" in p:
+            x = x + p["w"] * r[base]
+        else:
+            c = config.TRENDS[base]
+            on = (trend_states(hist[LONG[base]]["Close"], c["n"], c["band"]).reindex(cal).ffill().shift(1) == 1).astype(float)
+            x = x + p["w"] * (on * (2 * r[base] - rf - .011 / 252) + (1 - on) * rf)
+        used += p["w"]
+    v = (1 + (x + (1 - used) * rf)[BUBBLE[0]:BUBBLE[1]]).cumprod().to_numpy()
+    v = np.concatenate([[1.0], v])
+    return {"max_dd": round(float((v / np.maximum.accumulate(v) - 1).min()) * 100, 1), "end": round(float(v[-1] - 1) * 100, 1)}
+
+
+def best_trade(b: Bench, parts: list[dict], start: str) -> dict | None:
+    """Stratégies tout ou rien : gain par an avant frais et impôts, avec puis sans leur meilleur trade."""
+    if len(parts) != 1 or "trend" not in parts[0]:
+        return None
+    on, px, i0, a, trades = b.states(parts[0]["trend"]) == 1, b.px[parts[0]["on"]], int(b.cal.searchsorted(pd.Timestamp(start))), None, []
+    for i in range(i0, len(b.cal)):
+        z = min(i + 1, len(b.cal) - 1)
+        if on[i] and a is None:
+            a = z
+        if a is not None and (not on[i] or i == len(b.cal) - 1):
+            trades.append(px[z] / px[a])
+            a = None
+    years, total = (b.cal[-1] - pd.Timestamp(start)).days / 365.25, float(np.prod(trades))
+    pct = lambda x: round(float(x ** (1 / years) - 1) * 100, 1)
+    return {"trades": len(trades), "with": pct(total), "without": pct(total / max(trades))}
+
+
 def summary(r: dict) -> dict:
     c, cap = r["curve"], config.CAPITAL
     years = (c.index[-1] - c.index[0]).days / 365.25
@@ -183,7 +233,7 @@ def summary(r: dict) -> dict:
 def download() -> dict[str, pd.DataFrame]:
     import yfinance as yf
     out = {}
-    for t in sorted(set(config.signal_tickers()) | {config.FX, "^IRX", "XEON.DE", "BTC-EUR"}):
+    for t in sorted(set(config.signal_tickers()) | set(LONG.values()) | {config.FX, "^IRX", "XEON.DE", "BTC-EUR"}):
         d = yf.Ticker(t).history(period="max", auto_adjust=False)
         d.index = pd.to_datetime([x.date() for x in d.index])
         out[t] = d[~d.index.duplicated(keep="last")]
@@ -191,7 +241,9 @@ def download() -> dict[str, pd.DataFrame]:
 
 
 def main(hist: dict[str, pd.DataFrame] | None = None) -> dict:
-    b = Bench(hist or download())
+    hist = hist or download()
+    b = Bench(hist)
+    ref5 = five_years(b, b.mix(config.strategy(config.BENCHMARK)["parts"]))
     out = {"generated": datetime.now(timezone.utc).isoformat(timespec="seconds"), "from": START, "to": b.cal[-1].strftime("%Y-%m-%d"),
            "strategies": {}, "retired": {}, "assets": {}}
     for s in config.STRATEGIES:
@@ -200,7 +252,14 @@ def main(hist: dict[str, pd.DataFrame] | None = None) -> dict:
         dec = b.rotation() if s["kind"] == "rotation" else b.mix(s["parts"])
         only_btc = all(p.get("trend") == "bitcoin" for p in s.get("parts", [{}]))
         out["strategies"][s["id"]] = summary(b.run(dec, BTC_START if only_btc else START))
+        item = out["strategies"][s["id"]]
+        item["bubble"] = bubble(hist, s["parts"]) if "parts" in s and not only_btc else None
+        item["best_trade"] = best_trade(b, s.get("parts", []), item["from"])
         if not only_btc:
+            five = ref5 if s.get("benchmark") else five_years(b, dec)
+            item["five"] = {"n": len(five), "ahead": None if s.get("benchmark") else round(float((five > ref5).mean() * 100)),
+                            "worst": round((float(five.min()) ** .2 - 1) * 100, 1), "median": round((float(np.median(five)) ** .2 - 1) * 100, 1),
+                            "lost": round(float((five < 1).mean() * 100))}
             out["strategies"][s["id"]]["since_2018"] = {k: v for k, v in summary(b.run(dec, BTC_START)).items() if k in ("net_cagr", "max_dd")}
         log.info("%s : %s", s["id"], {k: out["strategies"][s["id"]][k] for k in ("net_cagr", "max_dd", "orders_per_year")})
     ref = b.run(b.mix(config.strategy(config.BENCHMARK)["parts"]), BTC_START)

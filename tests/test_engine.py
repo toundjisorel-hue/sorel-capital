@@ -1,7 +1,7 @@
 """Tests du moteur v4 : prix, fiscalité, courtier, règles, exécution, valorisation, verdicts, dashboard."""
 import json
 import random
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import numpy as np
 import pandas as pd
@@ -376,23 +376,91 @@ def test_ia_decide_le_vendredi():
 
 
 # ---------------------------------------------------------------- verdicts
+H5 = lambda ahead: {"n": 193, "ahead": ahead, "worst": 2.0, "median": 10.0, "lost": 0}
+ZONE = {"1": {"p10": -1, "p90": 1}, "21": {"p10": -3, "p90": 5}, "42": {"p10": -5, "p90": 9}}
 HIST = {"strategies": {
-    "sp500": {"from": "2005-12-01", "net_cagr": 9.5, "max_dd": -52.0},
-    "sorel": {"from": "2005-12-01", "net_cagr": 10.6, "max_dd": -26.0, "horizon": {"1": {"p10": -1, "p90": 1}, "21": {"p10": -3, "p90": 5}, "42": {"p10": -5, "p90": 9}}},
-    "rotation": {"from": "2005-12-01", "net_cagr": 7.1, "max_dd": -31.0, "horizon": {"1": {"p10": -1, "p90": 1}, "42": {"p10": -6, "p90": 8}}}}}
+    "sp500": {"from": "2005-12-01", "net_cagr": 9.5, "max_dd": -52.0, "bubble": {"max_dd": -47.0}, "five": H5(None)},
+    "sorel": {"from": "2005-12-01", "net_cagr": 10.6, "max_dd": -26.0, "bubble": {"max_dd": -17.0}, "five": H5(47), "horizon": ZONE},
+    "turbo": {"from": "2005-12-01", "net_cagr": 11.7, "max_dd": -25.0, "bubble": {"max_dd": -26.0}, "five": H5(61), "horizon": ZONE},
+    "moteur": {"from": "2005-12-01", "net_cagr": 11.4, "max_dd": -46.0, "bubble": {"max_dd": -22.0}, "five": H5(76), "horizon": ZONE,
+               "best_trade": {"trades": 12, "with": 15.1, "without": 10.3}},
+    "bitcoin": {"from": "2018-01-02", "net_cagr": 12.4, "max_dd": -62.0, "bubble": None, "horizon": ZONE,
+                "best_trade": {"trades": 13, "with": 20.6, "without": 2.8}},
+    "rotation": {"from": "2005-12-01", "net_cagr": 7.1, "max_dd": -31.0, "bubble": None, "five": H5(16), "horizon": ZONE}},
+    "benchmark_since_btc": {"net_cagr": 12.1, "max_dd": -33.0}}
 
 
-def judge(sid, pnl, dd, bench, over=True, n=42):
-    return verdict.strategy_verdict(config.strategy(sid), {"pnl_pct": pnl, "max_dd_pct": dd}, bench, HIST, n, over)["label"]
+def judge(sid, pnl, dd, bench, over=True, n=42, hist=None):
+    return verdict.strategy_verdict(config.strategy(sid), {"pnl_pct": pnl, "max_dd_pct": dd}, bench, hist or HIST, n, over)["label"]
 
 
-def test_verdicts():
-    assert judge("sorel", 2, -4, 5) == "Vaut le coup" and judge("sorel", -7, -8, 0) == "À prolonger"
-    assert judge("rotation", 6, -3, 2) == "À petite dose" and judge("rotation", 1, -3, 2) == "À écarter"
-    assert judge("ia", 6, -3, 2) == "À prolonger" and judge("ia", 1, -3, 2) == "À écarter" and judge("ia", 6, -16, 2) == "À écarter"
-    assert judge("sorel", 2, -4, 5, over=False, n=5) == "Passé solide" and judge("sorel", 2, -4, 5, over=False, n=25) == "Vaut le coup ?"
+def test_regle_corrigee_avant_le_depart_redecidee_une_seule_fois():
+    """L'état publié contenait déjà la décision de l'ancienne règle de Turbo : elle est refaite une fois, avec la bonne raison."""
+    m0 = market(at("2026-12-26"))
+    state, _ = play(m0, ["2026-12-26"])
+    st = state["strategies"]["turbo"]
+    st["rev"], st["pending"]["reason"] = 1, "ancienne raison, Nasdaq ×2"
+    n = {k: v["pending"] for k, v in state["strategies"].items()}
+    m = Market(bars=m0.bars, now=at("2026-12-26", 23))
+    r = engine.run_day(state, m, decide_ai=lambda *a: None)
+    assert [(j["strategy"], j["kind"]) for j in r.journal] == [("turbo", "decision")] and r.journal[0]["text"].startswith("Règle corrigée avant le départ : ")
+    assert "Nasdaq ×2" not in state["strategies"]["turbo"]["pending"]["reason"] and state["strategies"]["turbo"]["pending"]["targets"] == n["turbo"]["targets"]
+    assert engine.run_day(state, m, decide_ai=lambda *a: None).journal == []
+    assert all(sum(p["w"] for p in c["parts"]) <= 1.0001 for c in config.STRATEGIES if "parts" in c)
+
+
+def test_verdicts_le_passe_decide():
+    want = {"turbo": "Vaut le coup", "sorel": "Bon bouclier", "moteur": "À petite dose", "rotation": "À écarter", "bitcoin": "À prolonger",
+            "ia": "À prolonger", "ia_off": "À prolonger"}
+    for sid, label in want.items():
+        assert judge(sid, 2, -4, 1) == judge(sid, 2, -4, 30) == label                   # deux mois contre le S&P 500 ne changent rien
+    assert judge("sorel", 2, -4, 5, over=False, n=5) == "Protège" and judge("sorel", 2, -4, 5, over=False, n=25) == "Bon bouclier ?"
+
+
+def test_verdicts_le_direct_verifie():
+    assert judge("sorel", -7, -8, 0) == "À prolonger" and judge("turbo", 1, -14, 0) == "À prolonger"      # hors zone, puis chute trop forte
+    assert judge("rotation", 8, -20, 2) == "À écarter" and judge("ia", 6, -16, 2) == "À écarter" and judge("ia", -9, -9, 2) == "À prolonger"
     lo, hi = verdict.zone(HIST["strategies"]["sorel"], 11)
     assert -3 < lo < -1 and 1 < hi < 5
+
+
+def test_la_bulle_de_2000_compte_dans_la_protection():
+    h = json.loads(json.dumps(HIST))
+    h["strategies"]["turbo"]["bubble"]["max_dd"] = -54.0                                  # l'ancienne version, avec le Nasdaq ×2
+    assert judge("turbo", 2, -4, 1, hist=h) == "À petite dose" and verdict.worst(h["strategies"]["turbo"]) == -54.0
+    text = " ".join(c["text"] for c in verdict.strategy_verdict(config.strategy("turbo"), {}, 0, h, 0, False)["checks"])
+    assert "−54" in text and "61 fois sur 100" in text
+
+
+def test_historique_publie_coherent():
+    """Le passé affiché correspond aux réglages : chaque stratégie à règles y figure, avec ses preuves."""
+    h = json.loads((config.ROOT / "data" / "2027" / "historique.json").read_text(encoding="utf-8"))
+    for c in config.STRATEGIES:
+        if c["kind"] == "ai":
+            continue
+        x = h["strategies"][c["id"]]
+        assert x["net_cagr"] > 0 > x["max_dd"] and (c["id"] == "bitcoin" or x["five"]["n"] > 150)
+    kinds = {c["id"]: verdict.role(h["strategies"][c["id"]], h["strategies"]["sp500"])[0] for c in config.STRATEGIES if c["kind"] != "ai" and not c.get("benchmark")}
+    assert kinds == {"sorel": "bouclier", "turbo": "double", "moteur": "moteur", "bitcoin": "court", "rotation": "faible"}
+
+
+def test_carnet_des_attaques():
+    A = json.loads(config.ATTACKS.read_text(encoding="utf-8"))
+    assert len({a["id"] for a in A}) == len(A) >= 12
+    for a in A:
+        assert set(a) == {"id", "date", "level", "status", "test", "title", "attack", "result", "action"} and date.fromisoformat(a["date"])
+        assert a["level"] in ("haute", "moyenne", "basse") and a["status"] in ("réparée", "a résisté", "ouverte", "limite connue")
+        assert a["test"] is None or (config.ROOT / a["test"]).exists()
+    d = dashboard.build(engine.new_state(at("2026-12-26")), market(at("2026-12-26")))
+    assert len(d["attacks"]) == len(A) and d["attacks"][0]["date"] == max(a["date"] for a in A)
+
+
+def test_carnet_illisible_n_arrete_pas_le_robot(monkeypatch, tmp_path):
+    bad = tmp_path / "x.json"
+    bad.write_text("{pas du json", encoding="utf-8")
+    for path in (bad, tmp_path / "absent.json"):
+        monkeypatch.setattr(config, "ATTACKS", path)
+        assert dashboard.build(engine.new_state(at("2026-12-26")), market(at("2026-12-26")))["attacks"] == []
 
 
 def test_feux_des_actifs():

@@ -172,6 +172,10 @@ def compose_week(d: dict) -> str:
     lines += _assets(d)
     n = sum(t["date"] > week_start(day) and t["side"] in ("ACHAT", "VENTE") and t["strategy"] != b["id"] for t in d["trades"])
     ready = _ready(d)
+    hits = [a for a in d.get("attacks", []) if a["date"] > week_start(day)]
+    if hits:
+        fixed = sum(a["status"] == "réparée" for a in hits)
+        lines += ["", f"Attaques contre le projet : {len(hits)}, dont {fixed} faille{'s' if fixed > 1 else ''} réparée{'s' if fixed > 1 else ''}."]
     lines += ["", f"Ordres passés cette semaine : {n}." if n else "Aucun ordre cette semaine."] + ready
     if not ready:
         lines += ["Rien à changer : on garde tout."] + _watch(d)

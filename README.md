@@ -12,14 +12,20 @@ Des stratégies d'investissement testées avec de l'**argent fictif**, sur le **
 1. Le soir, après la clôture de Wall Street, chaque stratégie regarde le marché et décide : garder, acheter ou vendre.
 2. Le lendemain à 9 h, l'ordre est exécuté au vrai prix d'ouverture de Xetra. Si un prix manque, rien n'est exécuté.
 3. Chaque portefeuille est valorisé à la vraie clôture de chaque séance, en euros, frais et impôts compris.
-4. À la fin de la saison, chaque stratégie reçoit un verdict selon des règles écrites avant le départ (`sorel/verdict.py`).
+4. À la fin de la saison, chaque stratégie reçoit un verdict selon des règles écrites avant le départ (`sorel/verdict.py`) : son passé décide
+   (rapporte-t-elle plus que le S&P 500 gardé ? protège-t-elle ?), le direct vérifie qu'elle se comporte normalement.
+
+## Les attaques
+
+Trois fois par semaine, le projet est attaqué exprès, sur de vraies données : `docs/attaques.json` tient le carnet (page « Attaques » du
+dashboard) et `labo/` contient les tests. Les règles de travail sont dans `CLAUDE.md`.
 
 ## Les stratégies (5 000 € fictifs chacune)
 
 | Stratégie | Ce qu'elle fait |
 | --- | --- |
 | **Sorel 2027** (principale) | 30 % S&P 500, 30 % or, 40 % S&P 500 ×2 seulement quand la tendance est bonne |
-| Sorel Turbo | 20 % Nasdaq, 30 % or, 40 % Nasdaq ×2 et 10 % bitcoin seulement quand leur tendance est bonne |
+| Sorel Turbo | 20 % Nasdaq, 30 % or, 40 % S&P 500 ×2 et 10 % bitcoin seulement quand leur tendance est bonne |
 | S&P ×2 filtré | Tout sur le S&P 500 ×2 quand la tendance est bonne, sinon compte rémunéré |
 | Bitcoin filtré | Tout sur le bitcoin quand la tendance est bonne, sinon compte rémunéré |
 | Les 3 plus forts | Chaque mois, les 3 actifs les plus forts parmi 15 |

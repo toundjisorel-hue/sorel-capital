@@ -86,15 +86,18 @@ def mix(cfg: dict, st: dict, market: Market) -> Decision | None:
         if t["on"]:
             targets[p["on"]] = round(targets.get(p["on"], 0.0) + p["w"], 4)
     before, first = st.get("lights") or {}, st.get("targets") is None
+    renewed = not first and cfg.get("rev", 1) != st.get("rev", 1)          # règle corrigée avant le départ : on redécide une fois
+    st["rev"] = cfg.get("rev", 1)
     now_lights = {k: t["on"] for k, t in lights.items()}
     quarter = _quarter(bar)
     due = not first and st.get("quarter") not in (None, quarter) and _days(st.get("last_decision", bar), bar) >= 30
     changed = not first and targets != st["targets"]
     st["quarter"], st["lights"] = quarter, now_lights
     moving = [p for p in cfg["parts"] if "trend" in p]
-    if first:
+    if first or renewed:
         kept = ", ".join(f"{share(p['w'])} {short(p['hold'])}" for p in cfg["parts"] if "hold" in p)
-        text = [f"Départ : {kept}, gardés." if kept else "Départ."] + [_why(lights[p["trend"]], p["on"], p["w"]) for p in moving]
+        start = "Règle corrigée avant le départ" if renewed else "Départ"
+        text = [f"{start} : {kept}, gardés." if kept else f"{start}."] + [_why(lights[p["trend"]], p["on"], p["w"]) for p in moving]
         if cfg.get("benchmark"):
             text = ["Achat unique du S&P 500, gardé toute la saison : la barre à battre."]
         return Decision(targets, " ".join(text), details={"lights": lights})

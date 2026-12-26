@@ -69,6 +69,15 @@ def _assets(market: Market, day: str, history: dict) -> list[dict]:
     return sorted(out, key=lambda x: (order[x["label"]], -(x["lights"][1]["value"] or -999)))
 
 
+def _attacks() -> list[dict]:
+    """Carnet des attaques : les failles cherchées exprès, la plus récente d'abord. Un carnet illisible n'arrête jamais le robot."""
+    try:
+        items = json.loads(config.ATTACKS.read_text(encoding="utf-8"))
+        return sorted(items, key=lambda a: (a["date"], -a["id"]), reverse=True)
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+
+
 def build(state: dict, market: Market, errors: list[str] | None = None) -> dict:
     now, season = market.now, _season(market)
     sessions = market.sessions(config.SEASON["start"])
@@ -145,7 +154,7 @@ def build(state: dict, market: Market, errors: list[str] | None = None) -> dict:
     products = {a: market.last_date(m["ticker"]) for a, m in config.ASSETS.items()}
     return {
         "generated_at": now.isoformat(timespec="seconds"), "version": "4.0", "as_of": day, "season": season, "flagship": config.FLAGSHIP,
-        "strategies": strategies, "assets": _assets(market, day, history), "trends": trends, "trades": log,
+        "strategies": strategies, "assets": _assets(market, day, history), "trends": trends, "trades": log, "attacks": _attacks(),
         "journal": [{**j, "strategy_name": names.get(j["strategy"], j["strategy"])} for j in reversed(journal)][:200],
         "labels": {a: {"short": m["short"], "product": m["product"], "isin": m["isin"], "slip_pct": round(config.slip(a) * 100, 2),
                        "fee": config.fee(a)} for a, m in config.ASSETS.items()},

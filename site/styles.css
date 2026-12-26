@@ -412,3 +412,9 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
   table.tight th, table.tight td { padding: 9px 6px; }
   table.tight td:first-child { white-space: normal; }
 }
+
+/* carnet des attaques */
+.attack-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.attack p { margin: 0 0 8px; font-size: 13px; line-height: 1.5; color: var(--text-2); }
+.attack p:last-child { margin-bottom: 0; }
+.attack b { color: var(--text); font-weight: 600; }

@@ -119,8 +119,13 @@ def _assets(d: dict) -> list[str]:
     return ["", "<b>Actifs depuis le départ</b>", f"En tête : {cite(A[:3])}", f"En queue : {cite(A[:-4:-1])}"]
 
 
+def _errors(d: dict, limit: int) -> str:
+    """Remarques du robot, sans répétition."""
+    return html.escape(" ".join(dict.fromkeys(d["health"]["errors"]))[:limit])
+
+
 def _foot(d: dict) -> list[str]:
-    out = [] if d["health"]["ok"] else ["", "⚠️ " + html.escape("; ".join(d["health"]["errors"])[:300])]
+    out = [] if d["health"]["ok"] else ["", "⚠️ " + _errors(d, 300)]
     url = d["settings"].get("dashboard_url")
     return out + (["", f'<a href="{html.escape(url)}">Ouvrir le dashboard</a>'] if url else [])
 
@@ -182,7 +187,7 @@ def compose_final(d: dict) -> str:
 
 
 def compose_alert(d: dict) -> str:
-    return "\n".join(["<b>Sorel Capital — à surveiller</b>", html.escape("; ".join(d["health"]["errors"])[:600]),
+    return "\n".join(["<b>Sorel Capital — à surveiller</b>", _errors(d, 600),
                       "", "Les portefeuilles restent en l'état et le robot réessaie à chaque exécution."])
 
 

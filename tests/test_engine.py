@@ -302,6 +302,12 @@ def test_timbre_preleve_une_fois_par_trimestre():
     assert len(t) == 1 and float(t[0]["amount"]) == pytest.approx(5000 * .002 * 90 / 365, rel=.1)
 
 
+def test_timbre_jamais_de_solde_negatif_a_l_ecran():
+    state, m = play(market(at("2026-12-28")), ["2026-12-27", "2026-12-28", "2026-12-30", "2027-01-05"])
+    x = {s["id"]: s for s in dashboard.build(state, m)["strategies"]}["sp500"]
+    assert x["bollo"] > 0 and x["waiting"] == 0 and x["invested_pct"] == 100
+
+
 def test_fin_de_saison_tout_est_fige():
     """Après le dernier jour : aucun ordre, aucun timbre, et un krach en mars ne change plus ni valeur ni verdict."""
     crash = {t: drop_after("2027-03-02", .5) for t in ("SPY", "SXR8.DE", "DBPG.DE", "PPFB.DE")}
@@ -546,8 +552,8 @@ def test_telegram_message_refuse_renvoye_et_panne_signalee_une_fois_par_jour(mon
     assert state["unsent"] is False and len(out) == 1
     night, noon = at("2026-12-30", 3), at("2026-12-30", 13)
     for now in (night, noon, at("2026-12-30", 14)):
-        deliver(state, m, errors=["Cours <absents>"], now=now)
-    assert len(out) == 2 and "Cours &lt;absents&gt;" in out[1][0] and state["last_alert"] == "2026-12-30"
+        deliver(state, m, errors=["Cours <absents>."] * 2, now=now)
+    assert len(out) == 2 and out[1][0].count("Cours &lt;absents&gt;.") == 1 and state["last_alert"] == "2026-12-30"
 
 
 def test_telegram_verdicts_une_seule_fois_a_la_fin(monkeypatch):

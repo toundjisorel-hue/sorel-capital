@@ -99,7 +99,7 @@ def build(state: dict, market: Market, errors: list[str] | None = None) -> dict:
                               "pnl": _r((px - p["avg"]) * p["qty"]) if px else None, "pnl_pct": _r((px / p["avg"] - 1) * 100) if px else None,
                               "opened": p.get("opened")})
         positions.sort(key=lambda x: -(x["value"] or 0))
-        waiting = float(last.get("waiting", cap))
+        waiting = max(0.0, float(last.get("waiting", cap)))      # quelques centimes de timbre peuvent dépasser le solde
         dd, cur = _dd([float(r["equity"]) for r in rows if str(r["date"]) >= config.SEASON["start"]], cap)
         targets = st.get("targets")
         pend = st.get("pending")

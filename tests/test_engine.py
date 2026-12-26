@@ -505,6 +505,11 @@ def test_robot_muet_est_signale():
     assert _silence(st, at("2026-12-31", 14)) == text and _silence(st, at("2027-01-01", 5)) is None
 
 
+def test_taux_de_change_faux_un_jour_est_ignore():
+    s = pd.Series([1.28, 1.29, 1.49, 1.28, 1.25, 1.21, 1.20])          # +16 % un seul jour, puis une vraie baisse
+    assert backtest.unspike(s).isna().tolist() == [False, False, True, False, False, False, False]
+
+
 def test_carnet_des_attaques():
     A = json.loads(config.ATTACKS.read_text(encoding="utf-8"))
     assert len({a["id"] for a in A}) == len(A) >= 12

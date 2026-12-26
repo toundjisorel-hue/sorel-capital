@@ -9,7 +9,6 @@ Angles pas encore testés, à piocher et à compléter. Une piste traitée sort 
 - **Heure de l'ordre** : 9 h contre 10 h ou 15 h 30. Quel écart de prix réel sur les produits peu échangés ?
 
 ## Les chiffres
-- **Une seule source de prix** : comparer Yahoo à une deuxième source, au moins pour l'euro-dollar et trois produits.
 - **Le dollar** : quelle part du gain passé vient du dollar ? Et s'il perdait 20 % ?
 - **Dix ans de marché plat** (1966-1982, Japon) : combien de faux signaux, quel coût après impôts italiens ?
 - **Hausse des prix** : le gain réel, comparé à un compte rémunéré ou à une obligation d'État italienne.

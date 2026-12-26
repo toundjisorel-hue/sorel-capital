@@ -29,12 +29,17 @@ BLACK_MONDAY = "1987-10-19"                                    # la pire séance
 HORIZONS = (1, 5, 10, 21, 31, 42)
 
 
+def unspike(s: pd.Series, limit: float = .04) -> pd.Series:
+    """Un taux de change ne saute pas de 16 % pour revenir le lendemain : cinq jours faux chez Yahoo en 2008, vérifiés auprès de la BCE."""
+    return s.where((s / s.rolling(5, center=True, min_periods=3).median() - 1).abs() <= limit)
+
+
 class Bench:
     def __init__(self, hist: dict[str, pd.DataFrame]):
         self.h = hist
         self.cal = hist["SPY"].index[hist["SPY"].index >= "2003-12-01"]
         cal, yrs = self.cal, np.arange(len(hist["SPY"].index[hist["SPY"].index >= "2003-12-01"])) / 252
-        self.fx = self._fill(hist[config.FX]["Close"])
+        self.fx = self._fill(unspike(hist[config.FX]["Close"]).dropna())
         bill = self._fill(hist["^IRX"]["Close"]) / 100
         px = {}
         for a, d in DRAG.items():

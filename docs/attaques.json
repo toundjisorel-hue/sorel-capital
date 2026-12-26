@@ -196,5 +196,16 @@
   "attack": "Les verdicts reposent sur trois seuils choisis par nous. On a essayé 100 réglages voisins.",
   "result": "S&P ×2 filtré et Les 3 plus forts gardent leur étiquette 100 fois sur 100, Turbo 75 fois, Sorel 2027 60 fois. Quand Sorel change, c'est pour mieux : « Gagne et protège ». Quand Turbo change, c'est vers « À petite dose ».",
   "action": "Seuils figés lundi à 9 h. Turbo est le verdict le plus fragile des bons : à lire avec prudence."
+ },
+ {
+  "id": 19,
+  "date": "2026-12-26",
+  "level": "haute",
+  "status": "a résisté",
+  "test": "labo/a13_deuxieme_source.py",
+  "title": "Et si Yahoo donne un prix faux ?",
+  "attack": "Tous nos prix viennent d'une seule source. On l'a comparée à la Banque centrale européenne, à la Bourse allemande et aux échanges heure par heure.",
+  "result": "Yahoo se trompe vraiment parfois : +16 % affichés pendant une journée le 24/10/2025, et deux prix faux de 7 % la semaine dernière. Mais sur 65 673 journées vérifiées, les 26 journées impossibles n'avaient aucun échange, et le robot jette déjà ces journées-là. Le S&P 500 du 23/12 est bien à 742,70 €, comme sur le site de la Bourse allemande.",
+  "action": "Rien à changer dans le robot. Cinq jours d'euro-dollar faux en 2008 sont retirés du passé : les gains et les pires chutes des stratégies ne bougent pas, seule la pire chute de quelques actifs est un peu corrigée."
  }
 ]

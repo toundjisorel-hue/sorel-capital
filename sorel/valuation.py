@@ -1,19 +1,18 @@
-"""Valorisation séance par séance à partir du registre des ordres.
+"""Valorisation séance par séance, reconstruite à partir du registre des ordres et des vraies clôtures.
 
-Chaque séance est valorisée à sa clôture réelle : si une exécution planifiée a sauté (cela arrive avec GitHub),
-la séance manquée est rattrapée à la suivante avec les vrais prix de clôture, jamais avec des prix d'une autre séance.
-"""
+Si une exécution planifiée a sauté (cela arrive avec GitHub), les séances manquées sont rattrapées avec leurs propres
+prix. Une ligne déjà enregistrée n'est jamais effacée."""
 from __future__ import annotations
 
 from datetime import date, timedelta
 
 import pandas as pd
 
-from . import config
+from . import config, italia
 from .data import Market
 
-US_FIELDS = ["date", "strategy", "equity", "cash", "invested", "realized", "unrealized", "fees", "dividends"]
-IT_FIELDS = US_FIELDS + ["taxes", "carry", "bollo", "bollo_due", "latent_tax", "net"]
+FIELDS = ["date", "strategy", "equity", "net", "invested", "waiting", "realized", "unrealized", "interest", "dividends",
+          "fees", "taxes", "latent_tax", "carry", "carry_btc", "bollo", "bollo_due", "orders"]
 
 
 def _f(x) -> float:
@@ -23,168 +22,104 @@ def _f(x) -> float:
         return 0.0
 
 
-def _day_before(day: str) -> str:
+def day_before(day: str) -> str:
     return (date.fromisoformat(day) - timedelta(days=1)).isoformat()
 
 
-def latent_tax(lots: list[tuple[str, float]], carry: float) -> float:
-    """Impôt dû si tout était vendu maintenant. `lots` : (classe fiscale, plus-value latente en euros)."""
-    rate, gov = config.ITALY["tax_rate"], config.ITALY["gov_rate"]
-    pool, tax, diversi = max(0.0, carry), 0.0, []
-    for cls, gain in lots:
-        if gain < 0:
-            pool += -gain * (gov / rate if cls == "etf_gov" else 1.0)
-        elif cls in ("etc", "etp"):
-            diversi.append(gain)
-        elif cls == "etf_gov":
-            tax += gain * gov
-        else:
-            tax += gain * rate
-    for g in diversi:
-        use = min(g, pool)
-        pool -= use
-        tax += (g - use) * rate
-    return tax
-
-
-def replay(fills: list[dict], capital: float, dates: list[str], price_fn, sid: str, italy: bool = False) -> list[dict]:
+def replay(fills: list[dict], capital: float, dates: list[str], price_fn, sid: str) -> list[dict]:
     """Rejoue le registre d'une stratégie et la valorise à la clôture de chaque date de `dates`."""
-    fills = sorted(fills, key=lambda f: f["date"])           # tri stable : l'ordre du registre est conservé
+    fills = sorted(fills, key=lambda f: f["date"])            # tri stable : l'ordre du registre est conservé
     cash, pos = capital, {}
-    realized = fees = divs = taxes = carry = bollo = bollo_due = 0.0
-    prev_day, prev_invested = None, 0.0
-    rows, i = [], 0
+    T = dict.fromkeys(("realized", "fees", "divs", "taxes", "carry", "carry_btc", "bollo", "bollo_due", "interest"), 0.0)
+    orders, i, prev, prev_titles, rows = 0, 0, None, 0.0, []
     for d in dates:
-        if italy and prev_day is not None:
-            bollo_due += prev_invested * config.ITALY["bollo"] * (date.fromisoformat(d) - date.fromisoformat(prev_day)).days / 365
+        if prev is not None:
+            T["bollo_due"] += prev_titles * config.TAX["bollo"] * (date.fromisoformat(d) - date.fromisoformat(prev)).days / 365
         while i < len(fills) and fills[i]["date"] <= d:
             f = fills[i]
             i += 1
-            side, sym = f["side"], f["symbol"]
-            qty, px, notional, fee = _f(f["qty"]), _f(f["price"]), _f(f["notional"]), _f(f["fee"])
-            tax, cy = _f(f.get("tax")), _f(f.get("carry"))
+            side, a, qty, px = f["side"], f["asset"], _f(f["qty"]), _f(f["price"])
+            amount, fee, t = _f(f["amount"]), _f(f["fee"]), _f(f["tax"])
+            T["taxes"] += t
             if side == "ACHAT":
-                cash -= notional + fee
-                fees += fee
-                p = pos.get(sym)
+                cash -= amount + fee
+                p = pos.get(a)
                 if p:
                     total = p["qty"] + qty
-                    p["avg"] = (p["qty"] * p["avg"] + qty * px) / total
-                    p["qty"] = total
+                    p["avg"], p["qty"] = (p["qty"] * p["avg"] + amount) / total, total
                 else:
-                    pos[sym] = {"qty": qty, "avg": px}
+                    pos[a] = {"qty": qty, "avg": px}
             elif side == "VENTE":
-                cash += notional - fee - tax
-                fees += fee
-                realized += _f(f["realized"])
-                taxes += tax
-                carry += cy
-                p = pos.get(sym)
+                cash += amount - fee - t
+                T["interest" if a == "cash" else "realized"] += _f(f["realized"])
+                T["carry"] += _f(f["carry"])
+                T["carry_btc"] += _f(f["carry_btc"])
+                p = pos.get(a)
                 if p:
                     p["qty"] -= qty
-                    if p["qty"] <= 1e-7:
-                        del pos[sym]
+                    if p["qty"] <= 1e-6:
+                        del pos[a]
             elif side == "DIVIDENDE":
-                cash += notional - tax
-                divs += notional - tax
-                taxes += tax
-            elif side == "BOLLO":
-                cash -= notional
-                bollo += notional
-                bollo_due = max(0.0, bollo_due - notional)
-        invested = unreal = 0.0
-        missing = False
-        lots = []
-        for sym, p in pos.items():
-            px = price_fn(sym, d)
+                cash += amount - t
+                T["divs"] += amount - t
+            elif side == "TIMBRE":
+                cash -= amount
+                T["bollo"] += amount
+                T["bollo_due"] = max(0.0, T["bollo_due"] - amount)
+            if side in ("ACHAT", "VENTE"):
+                T["fees"] += fee
+                orders += a != "cash"
+        value = titles = waiting = unreal = accrued = 0.0
+        missing, lots = False, []
+        for a, p in pos.items():
+            px = price_fn(a, d)
             if px is None:
                 px, missing = p["avg"], True
-            invested += p["qty"] * px
-            unreal += p["qty"] * (px - p["avg"])
-            if italy:
-                lots.append((config.eu_meta(sym).get("tax", "etf"), p["qty"] * (px - p["avg"])))
-        row = {"date": d, "strategy": sid, "equity": round(cash + invested, 4), "cash": round(cash, 4),
-               "invested": round(invested, 4), "realized": round(realized, 4), "unrealized": round(unreal, 4),
-               "fees": round(fees, 4), "dividends": round(divs, 4)}
-        if italy:
-            lt = latent_tax(lots, carry)
-            row.update({"taxes": round(taxes, 4), "carry": round(carry, 4), "bollo": round(bollo, 4),
-                        "bollo_due": round(bollo_due, 4), "latent_tax": round(lt, 4),
-                        "net": round(cash + invested - lt - bollo_due, 4)})
+            v, g = p["qty"] * px, p["qty"] * (px - p["avg"])
+            lots.append((config.ASSETS[a]["tax"], g))
+            value += v
+            if a == "cash":
+                waiting += v
+                accrued += g
+            else:
+                titles += v
+                unreal += g
+        latent = italia.latent(lots, T["carry"], T["carry_btc"])
+        equity = cash + value
+        row = {"date": d, "strategy": sid, "equity": equity, "net": equity - latent - T["bollo_due"], "invested": titles,
+               "waiting": cash + waiting, "realized": T["realized"], "unrealized": unreal, "interest": T["interest"] + accrued,
+               "dividends": T["divs"], "fees": T["fees"], "taxes": T["taxes"], "latent_tax": latent, "carry": T["carry"],
+               "carry_btc": T["carry_btc"], "bollo": T["bollo"], "bollo_due": T["bollo_due"], "orders": orders}
+        row = {k: round(v, 4) if isinstance(v, float) else v for k, v in row.items()}
         if missing:
             row["_missing"] = True
         rows.append(row)
-        prev_day, prev_invested = d, invested
+        prev, prev_titles = d, titles
     return rows
 
 
-def _merge(rows: list[dict], existing: pd.DataFrame, fields: list[str]) -> pd.DataFrame:
-    """Les nouvelles lignes remplacent les anciennes ; une ligne valorisée sans prix garde l'ancienne valeur."""
-    old = {}
+def merge(rows: list[dict], existing: pd.DataFrame) -> pd.DataFrame:
+    """Les nouvelles lignes remplacent les anciennes ; une séance valorisée sans prix garde son ancienne valeur ;
+    une séance absente du nouveau calcul reste telle qu'elle a été enregistrée."""
+    out = {}
     if existing is not None and not existing.empty:
         for r in existing.to_dict("records"):
-            old[(str(r["date"]), r["strategy"])] = r
-    out = dict(old)
+            out[(str(r["date"]), r["strategy"])] = r
     for r in rows:
         key = (r["date"], r["strategy"])
-        if r.get("_missing") and key in old:
+        if r.get("_missing") and key in out:
             continue
-        out[key] = {k: r.get(k) for k in fields}
-    df = pd.DataFrame(list(out.values()), columns=fields)
+        out[key] = {k: r.get(k) for k in FIELDS}
+    df = pd.DataFrame(list(out.values()), columns=FIELDS)
     return df.sort_values(["date", "strategy"]).reset_index(drop=True) if len(df) else df
 
 
-def us_price_fn(market: Market):
-    today = market.now.strftime("%Y-%m-%d")
-
-    def fn(sym: str, d: str):
-        if config.ASSETS.get(sym, {}).get("market") == "crypto":
-            if d >= today:
-                return market.live_price(sym)[0]
-            df = market.bars.get(sym)
-            if df is None or df.empty:
-                return None
-            df = df[df.index <= pd.Timestamp(d)]
-            return float(df["Close"].iloc[-1]) if len(df) else None
-        return market.close_asof(sym, d)
-    return fn
-
-
-def build_us(market: Market, trades: list[dict], existing: pd.DataFrame) -> pd.DataFrame:
-    """Registre de valorisation de toutes les stratégies américaines : une ligne par séance de Wall Street."""
-    fn = us_price_fn(market)
+def build(market: Market, trades: list[dict], existing: pd.DataFrame) -> pd.DataFrame:
+    """Une ligne par séance de Xetra et par stratégie, précédée du capital de départ la veille de la saison."""
+    start = config.SEASON["start"]
+    dates = [day_before(start)] + market.sessions(start)
     rows = []
     for cfg in config.STRATEGIES:
         sid = cfg["id"]
-        start = config.start_of(sid)
-        sessions = market.sessions("SPY", start)
-        dates = [_day_before(start)] + sessions
-        mine = [t for t in trades if t["strategy"] == sid]
-        rows += replay(mine, config.capital_of(sid), dates, fn, sid)
-    return _merge(rows, existing, US_FIELDS)
-
-
-def it_price_fn(market: Market):
-    def fn(ticker: str, d: str):
-        return market.close_asof(ticker, d)
-    return fn
-
-
-def it_start(sid: str) -> str:
-    return max(config.ITALY["start"], config.start_of(sid))
-
-
-def build_it(market: Market, trades: list[dict], existing: pd.DataFrame) -> pd.DataFrame:
-    """Registre de la version Italie : une ligne par séance de Milan, en euros, impôts compris."""
-    fn = it_price_fn(market)
-    rows = []
-    for cfg in config.STRATEGIES:
-        sid = cfg["id"]
-        start = it_start(sid)
-        sessions = market.sessions(config.EU_CALENDAR, start)
-        if not sessions:
-            continue
-        dates = [_day_before(start)] + sessions
-        mine = [t for t in trades if t["strategy"] == sid]
-        rows += replay(mine, config.capital_of(sid), dates, fn, sid, italy=True)
-    return _merge(rows, existing, IT_FIELDS)
+        rows += replay([t for t in trades if t["strategy"] == sid], config.CAPITAL, dates, market.close_price, sid)
+    return merge(rows, existing)

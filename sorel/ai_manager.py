@@ -1,20 +1,18 @@
-"""Gérant IA : un LLM compose un portefeuille chaque semaine à partir du marché réel et de l'actualité.
-Sa réponse est vérifiée puis exécutée comme celle des autres stratégies (mêmes prix, mêmes frais)."""
+"""Gérants IA : un LLM compose un portefeuille chaque semaine à partir du marché réel et de l'actualité.
+Sa réponse est vérifiée puis exécutée comme celle des autres stratégies (mêmes prix, mêmes frais, même impôt)."""
 from __future__ import annotations
 
 import logging
-import math
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
-import pandas as pd
 import requests
 
 from . import config, llm
 from .data import Market
-from .strategies import Decision
+from .signals import ok
+from .strategies import DataMissing, Decision, share, short
 
 log = logging.getLogger("sorel.ai")
-
 FEEDS = [
     ("https://www.theguardian.com/business/rss", "The Guardian"),
     ("https://feeds.bbci.co.uk/news/business/rss.xml", "BBC"),
@@ -29,23 +27,15 @@ class AIUnavailable(RuntimeError):
     pass
 
 
-_NEWS_CACHE: dict = {}
+_CACHE: dict = {}
 
 
 def headlines(limit: int = 30, per_source: int = 6) -> list[dict]:
-    """Titres des 7 derniers jours ; lus une seule fois par exécution même si deux gérants IA décident."""
-    cached = _NEWS_CACHE.get("items")
-    if cached is not None and (datetime.now(timezone.utc) - _NEWS_CACHE["ts"]).total_seconds() < 900:
-        return cached
-    items = _headlines(limit, per_source)
-    _NEWS_CACHE.update({"items": items, "ts": datetime.now(timezone.utc)})
-    return items
-
-
-def _headlines(limit: int, per_source: int) -> list[dict]:
+    """Titres des 7 derniers jours ; lus une seule fois par exécution même si deux gérants décident."""
+    if _CACHE.get("items") is not None and (datetime.now(timezone.utc) - _CACHE["ts"]).total_seconds() < 900:
+        return _CACHE["items"]
     import feedparser
-    cutoff = datetime.now(timezone.utc) - timedelta(days=7)
-    out = []
+    cutoff, out = datetime.now(timezone.utc) - timedelta(days=7), []
     for url, name in FEEDS:
         try:
             r = requests.get(url, timeout=15, headers={"User-Agent": "Mozilla/5.0 (SorelCapital research bot)"})
@@ -58,144 +48,121 @@ def _headlines(limit: int, per_source: int) -> list[dict]:
         for e in feed.entries:
             t = e.get("published_parsed") or e.get("updated_parsed")
             when = datetime(*t[:6], tzinfo=timezone.utc) if t else None
-            if when and when < cutoff:
-                continue
             title = " ".join(str(e.get("title", "")).split())
-            if not title:
+            if not title or (when and when < cutoff):
                 continue
             out.append({"title": title[:200], "source": name, "date": when.strftime("%d/%m") if when else "?"})
             kept += 1
             if kept >= per_source:
                 break
-    return out[:limit]
+    _CACHE.update({"items": out[:limit], "ts": datetime.now(timezone.utc)})
+    return _CACHE["items"]
 
 
-def _pct(x) -> str:
-    return "n/d" if x is None or (isinstance(x, float) and math.isnan(x)) else f"{x * 100:+.1f}%"
+def _p(x) -> str:
+    return f"{x * 100:+.1f}%" if ok(x) else "n/d"
 
 
-def market_table(market: Market, universe: list[str] | None = None) -> str:
-    lines = ["symbole | actif | prix | 1 sem. | 1 mois | 3 mois | 12 mois (div. inclus) | écart à la MM200 | volatilité 1 mois"]
-    for sym in universe or config.AI_UNIVERSE:
-        bar = market.last_bar(sym)
+def market_table(market: Market, universe: list[str]) -> str:
+    lines = ["code | actif | 1 sem. | 1 mois | 3 mois | 12 mois | écart à la moyenne 200 j | volatilité 1 mois"]
+    for a in universe:
+        bar = market.last_bar(config.ASSETS[a]["signal"])
         if bar is None:
             continue
-        sma = bar.get("sma200")
-        gap = bar["Close"] / sma - 1 if pd.notna(sma) else None
-        lines.append(f"{sym} | {config.ASSETS[sym]['name']} | {bar['Close']:.2f} | {_pct(bar.get('r5'))} | "
-                     f"{_pct(bar.get('r21'))} | {_pct(bar.get('r63'))} | {_pct(bar.get('r252'))} | {_pct(gap)} | "
-                     f"{_pct(bar.get('vol21'))}")
+        gap = bar["Close"] / bar["sma200"] - 1 if ok(bar.get("sma200")) else None
+        lev = 2 if a.endswith("x2") else 1
+        lines.append(f"{a} | {config.ASSETS[a]['long']}{' (chiffres de l’indice sans levier)' if lev == 2 else ''} | {_p(bar.get('r5'))} | "
+                     f"{_p(bar.get('r21'))} | {_p(bar.get('r63'))} | {_p(bar.get('r252'))} | {_p(gap)} | {_p(bar.get('vol21'))}")
     return "\n".join(lines)
 
 
-def should_decide(state: dict, bar_date: str) -> bool:
-    last = state.get("last_decision")
-    if not last:
-        return True  # aucune décision encore : on réessaie à chaque exécution
-    if state.get("last_eval_bar") == bar_date:
-        return False
-    d = datetime.fromisoformat(bar_date)
-    return d.weekday() == 4 or (d - datetime.fromisoformat(last)).days >= 7
-
-
-SYSTEM = (
-    "Tu es le gérant IA de Sorel Capital. Tu es en compétition, sur une saison de 2 mois, contre des stratégies "
-    "systématiques (tendance, double momentum, bitcoin filtré) et contre le S&P 500. C'est une simulation avec de "
-    "l'argent fictif, mais les prix, les frais et les résultats sont réels : ton portefeuille sera exécuté à "
-    "l'ouverture du prochain jour de bourse. Tu raisonnes comme un gérant prudent et discipliné : tendance, "
-    "momentum, risque, actualité. Tu n'inventes aucune donnée : tu n'utilises que ce qu'on te donne. Chaque "
-    "changement coûte 0,15 % de frais et glissement, donc tu ne changes un poids que si c'est justifié. "
-    "Tu écris en français."
+COSTS = (
+    "Ton client est un particulier en Italie, chez Trade Republic, avec un petit compte en euros. Chaque ordre coûte 1 € plus "
+    "0,11 % d'écart de prix (0,8 % pour le bitcoin). Surtout, chaque ETF vendu avec un gain paie 26 % d'impôt tout de suite "
+    "(33 % pour le bitcoin), et une perte ne compense jamais un gain d'ETF. Changer souvent détruit donc le résultat : garde "
+    "tes lignes gagnantes et ne modifie un poids que si la raison est forte."
 )
-
-SYSTEM_OFF = (
-    "Tu es le gérant IA offensif de Sorel Capital. Ta division joue la croissance : tu affrontes, sur le marché réel, "
-    "un S&P 500 avec levier ×2 filtré par la tendance, une rotation mensuelle vers les 3 actifs les plus forts, un "
-    "bitcoin filtré et le S&P 500. C'est une simulation avec de l'argent fictif, mais les prix, les frais et les "
-    "résultats sont réels : ton portefeuille sera exécuté à l'ouverture du prochain jour de bourse. Ton objectif : "
-    "battre nettement le S&P 500 sur la saison. Tu acceptes la volatilité, tu concentres le portefeuille sur les "
-    "meilleures opportunités (secteurs forts, Nasdaq, bitcoin, levier via SSO quand la tendance est solide), mais tu "
-    "évites la ruine : jamais tout sur un actif en chute libre, et tu sais te mettre à l'abri quand le marché casse. "
-    "Tu n'inventes aucune donnée. Chaque changement coûte 0,15 % de frais et glissement. Tu écris en français."
-)
-
-PROFILES = {
-    "prudent": {"universe": config.AI_UNIVERSE, "max_weight": config.AI_MAX_WEIGHT, "system": SYSTEM,
-                "leverage": "pas de levier"},
-    "offensive": {"universe": config.AI_OFF_UNIVERSE, "max_weight": config.AI_OFF_MAX_WEIGHT, "system": SYSTEM_OFF,
-                  "leverage": "levier uniquement via SSO (S&P 500 ×2)"},
+SYSTEM = {
+    "prudent": "Tu es le gérant IA prudent de Sorel Capital. Tu es en compétition pendant deux mois, sur le marché réel mais avec "
+               "de l'argent fictif, contre des portefeuilles à règles fixes et contre le S&P 500. Tu raisonnes en gérant "
+               "discipliné : tendance, force relative, risque, actualité. " + COSTS +
+               " Tu n'inventes aucune donnée : tu n'utilises que ce qu'on te donne. Tu écris en français simple.",
+    "offensif": "Tu es le gérant IA offensif de Sorel Capital. Tu es en compétition pendant deux mois, sur le marché réel mais avec "
+                "de l'argent fictif. Ton objectif : battre nettement le S&P 500. Tu concentres le portefeuille sur les actifs les "
+                "plus forts et tu acceptes la volatilité, mais tu évites la ruine : jamais tout sur un actif en chute libre, et "
+                "tu te mets à l'abri quand le marché casse. " + COSTS +
+                " Tu n'inventes aucune donnée. Tu écris en français simple.",
 }
 
 
-def build_prompt(market: Market, weights: dict, equity: float, news: list[dict], profile: str = "prudent") -> str:
-    prof = PROFILES[profile]
-    port = ", ".join(f"{s} {w * 100:.0f}%" for s, w in sorted(weights.items(), key=lambda x: -x[1])) or "100% liquidités"
+def build_prompt(cfg: dict, market: Market, weights: dict, value: float, news: list[dict]) -> str:
+    prof = config.AI[cfg["profile"]]
+    risky = {a: w for a, w in weights.items() if a != "cash" and w > 0.005}
+    port = ", ".join(f"{a} {w * 100:.0f}%" for a, w in sorted(risky.items(), key=lambda x: -x[1])) or "100% liquidités"
     news_txt = "\n".join(f"- [{n['date']} · {n['source']}] {n['title']}" for n in news) or "- (aucune actualité récupérée)"
+    lev = "levier uniquement avec sp500x2" if "sp500x2" in prof["universe"] else "pas de levier"
     return (
-        f"Date des dernières clôtures : {market.last_date('SPY').strftime('%d/%m/%Y') if market.last_date('SPY') is not None else 'n/d'}.\n"
-        f"Ton capital actuel : {equity:,.0f} $. Ton portefeuille actuel : {port}.\n\n"
-        f"MARCHÉ (données réelles Yahoo Finance) :\n{market_table(market, prof['universe'])}\n\n"
+        f"Dernières clôtures : {market.last_date('SPY')}. Ton capital : {value:,.0f} €. Ton portefeuille actuel : {port}.\n\n"
+        f"MARCHÉ (données réelles Yahoo Finance, rendements en dollars, dividendes compris) :\n{market_table(market, prof['universe'])}\n\n"
         f"ACTUALITÉ DES 7 DERNIERS JOURS :\n{news_txt}\n\n"
-        f"RÈGLES : uniquement des achats (pas de vente à découvert ; {prof['leverage']}) ; uniquement les symboles du "
-        f"tableau ; chaque poids entre 0 et {prof['max_weight']:.2f} ; somme des poids ≤ 1 ; le reste est en "
-        "liquidités (rendement nul).\n"
-        'Réponds avec ce JSON : {"weights": {"SYMBOLE": poids}, "conviction": 0-100, '
-        '"summary": "3 phrases maximum qui expliquent ta stratégie de la semaine", '
-        '"per_asset": {"SYMBOLE": "raison courte"}, "main_risk": "le risque principal en une phrase"}'
+        f"RÈGLES : uniquement des achats ({lev}) ; uniquement les codes du tableau ; chaque poids entre 0 et {prof['max_weight']:.2f} ; "
+        "somme des poids ≤ 1 ; le reste est placé sur le compte rémunéré (environ 2,75 % par an) ; 6 lignes maximum.\n"
+        'Réponds avec ce JSON : {"weights": {"code": poids}, "conviction": 0-100, "summary": "3 phrases simples qui expliquent '
+        'ton choix à un débutant", "main_risk": "le risque principal en une phrase"}'
     )
 
 
-def validate(raw: dict, profile: str = "prudent") -> dict[str, float]:
-    prof = PROFILES[profile]
+def validate(raw: dict, profile: str) -> dict[str, float]:
+    prof = config.AI[profile]
     w = raw.get("weights") if isinstance(raw, dict) else None
     if not isinstance(w, dict):
         raise AIUnavailable("réponse sans poids")
+    alias = {"btc": "bitcoin", "btc-usd": "bitcoin", "spy": "sp500", "gold": "or", "qqq": "nasdaq"}
     clean = {}
-    for sym, val in w.items():
-        sym = str(sym).upper().strip()
-        if sym == "BTC":
-            sym = "BTC-USD"
-        if sym not in prof["universe"]:
-            continue
+    for code, val in w.items():
+        a = str(code).lower().strip()
+        a = alias.get(a, a)
         try:
             v = float(val)
         except (TypeError, ValueError):
             continue
-        if v > 1.5:            # le modèle a répondu en pourcentage
-            v /= 100
+        if a not in prof["universe"] or v != v:
+            continue
+        v = v / 100 if v > 1.5 else v              # le modèle a répondu en pourcentage
         v = max(0.0, min(prof["max_weight"], v))
         if v >= 0.02:
-            clean[sym] = v
+            clean[a] = v
     total = sum(clean.values())
     if total > 1:
-        clean = {s: v / total for s, v in clean.items()}
-    return {s: round(v, 4) for s, v in clean.items()}
+        clean = {a: v / total for a, v in clean.items()}
+    return {a: round(v, 4) for a, v in sorted(clean.items(), key=lambda x: -x[1])}
 
 
-def decide(state: dict, market: Market, weights: dict, profile: str = "prudent", capital: float | None = None) -> Decision | None:
-    last = market.last_date("SPY")
-    if last is None:
+def should_decide(st: dict, bar: str) -> bool:
+    last = st.get("last_decision")
+    if not last or st.get("targets") is None:
+        return True                                # aucune décision encore : on réessaie à chaque exécution
+    if last == bar:
+        return False
+    d = date.fromisoformat(bar)
+    return d.weekday() == 4 or (d - date.fromisoformat(last)).days >= 7
+
+
+def decide(cfg: dict, st: dict, market: Market, weights: dict, value: float) -> Decision | None:
+    bar = market.last_date("SPY")
+    if bar is None:
+        raise DataMissing("cours du S&P 500 absent")
+    if not should_decide(st, bar):
         return None
-    bar_date = last.strftime("%Y-%m-%d")
-    if not should_decide(state, bar_date):
-        return None
-    book = state.get("book", {})
-    equity = float(book.get("cash", capital or config.CAPITAL)) + sum(
-        p["qty"] * (market.live_price(s)[0] or p["avg_cost"]) for s, p in book.get("positions", {}).items())
     news = headlines()
-    raw, model = llm.ask_json(PROFILES[profile]["system"], build_prompt(market, weights, equity, news, profile))
+    raw, model = llm.ask_json(SYSTEM[cfg["profile"]], build_prompt(cfg, market, weights, value, news))
     if raw is None:
         raise AIUnavailable("aucun modèle n'a répondu (clés absentes, quota ou panne)")
-    targets = validate(raw, profile)
-    conviction = raw.get("conviction")
+    targets = validate(raw, cfg["profile"])
     summary = str(raw.get("summary", "")).strip()[:600] or "Pas d'explication fournie."
-    invested = sum(targets.values())
-    alloc = ", ".join(f"{s} {v * 100:.0f} %" for s, v in sorted(targets.items(), key=lambda x: -x[1])) or "aucune ligne"
-    reason = (f"{summary} Portefeuille visé : {alloc} ; liquidités {max(0, 1 - invested) * 100:.0f} %."
-              f" (Conviction {conviction}/100, modèle {model}, {len(news)} titres lus.)")
-    state["last_eval_bar"] = bar_date  # marqué seulement quand un modèle a vraiment répondu
-    state["last_decision"] = bar_date
-    state["ai_last"] = {"date": bar_date, "model": model, "conviction": conviction, "summary": summary,
-                        "per_asset": raw.get("per_asset", {}), "main_risk": raw.get("main_risk"),
-                        "targets": targets, "news_count": len(news)}
-    return Decision(targets, reason, details=state["ai_last"])
+    alloc = ", ".join(f"{short(a)} {share(w)}" for a, w in targets.items()) or "aucune ligne"
+    rest = max(0.0, 1 - sum(targets.values()))
+    st["ai_last"] = {"date": bar, "model": model, "conviction": raw.get("conviction"), "summary": summary,
+                     "main_risk": str(raw.get("main_risk") or "")[:300], "news_count": len(news)}
+    return Decision(targets, f"{summary} Portefeuille visé : {alloc} ; compte rémunéré {share(round(rest, 3))}. "
+                             f"(Modèle {model}, {len(news)} titres lus.)", details=st["ai_last"])

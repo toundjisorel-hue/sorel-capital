@@ -1,36 +1,183 @@
-"""Le moteur d'une journée de championnat : dividendes, ordres en attente, décisions, garde-fou, valorisation."""
+"""Le moteur d'une exécution : ordres en attente, dividendes, décisions, impôt de timbre."""
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta
 
 import pandas as pd
 
-from . import config
+from . import config, valuation
 from .broker import Book, Fill
-from .data import NY, Market
-from .strategies import RULES, Decision
+from .data import ROME, Market
+from .strategies import RULES, DataMissing, Decision, fr, share, short
 
 log = logging.getLogger("sorel.engine")
-DIVIDEND_LOOKBACK_DAYS = 60   # un dividende publié en retard par Yahoo est rattrapé pendant 60 jours
-
-
-def new_strategy_state(cfg: dict) -> dict:
-    return {"book": Book(cfg["id"], capital=cfg.get("capital")).to_dict(), "pending": None}
+LOOKBACK = 60      # un dividende publié en retard par Yahoo est rattrapé pendant 60 jours
 
 
 def new_state(now: datetime) -> dict:
-    return {
-        "version": 3,
-        "season": dict(config.SEASON),
-        "created": now.isoformat(timespec="seconds"),
-        "runs": 0,
-        "strategies": {s["id"]: new_strategy_state(s) for s in config.STRATEGIES},
-    }
+    return {"version": 4, "season": dict(config.SEASON), "created": now.isoformat(timespec="seconds"), "runs": 0,
+            "strategies": {s["id"]: new_strategy(s["id"]) for s in config.STRATEGIES}}
 
 
-def _d(ts) -> str:
-    return pd.Timestamp(ts).strftime("%Y-%m-%d")
+def new_strategy(sid: str) -> dict:
+    return {"book": Book(sid).to_dict(), "targets": None, "pending": None, "div_seen": [],
+            "bollo_until": valuation.day_before(config.SEASON["start"])}
+
+
+class DayResult:
+    def __init__(self):
+        self.fills: list[Fill] = []
+        self.journal: list[dict] = []
+
+    def note(self, now: datetime, sid: str, kind: str, text: str):
+        self.journal.append({"ts": now.isoformat(timespec="seconds"), "date": now.astimezone(ROME).strftime("%Y-%m-%d"),
+                             "strategy": sid, "kind": kind, "text": text})
+
+
+def eligible_day(created: datetime) -> str:
+    """Premier matin possible : le jour même si la décision précède l'ouverture de 9 h (heure de Rome), sinon le lendemain."""
+    t = created.astimezone(ROME)
+    d = t.date() if t.hour < config.OPEN_HOUR else t.date() + timedelta(days=1)
+    return max(d.isoformat(), config.SEASON["start"])
+
+
+def _settle(sid: str, st: dict, book: Book, market: Market, now: datetime, res: DayResult):
+    """Exécute l'ordre en attente à la première ouverture de Xetra où tous les produits concernés ont coté."""
+    pend = st.get("pending")
+    if not pend:
+        return
+    need = set(pend["targets"]) | set(book.positions) | {"cash"}
+    chosen, absent = None, set()
+    for day in market.sessions(pend["eligible"]):
+        opens = {a: market.open_price(a, day) for a in need}
+        absent = {a for a, o in opens.items() if o is None}
+        if not absent:
+            chosen = (day, opens)
+            break
+    if chosen is None:
+        age = (now.date() - datetime.fromisoformat(pend["created"]).date()).days
+        if absent and age >= 5:
+            res.note(now, sid, "alerte", f"Ordre en attente depuis {age} jours : prix absents pour "
+                                         f"{', '.join(sorted(short(a) for a in absent))}.")
+        return
+    day, opens = chosen
+    fills = book.rebalance(pend["targets"], {a: o[0] for a, o in opens.items()}, day, pend["reason"],
+                           {a: o[1] for a, o in opens.items()})
+    st["pending"] = None
+    res.fills += fills
+    orders = [f for f in fills if f.asset != "cash"]
+    res.note(now, sid, "execution", describe(orders, day) if orders else
+             "Aucun ordre à passer : l'argent attend sur le compte rémunéré." if not book.weights({a: o[0] for a, o in opens.items()}).keys() - {"cash"}
+             else "Aucun ordre à passer : le portefeuille était déjà aligné.")
+
+
+def _dividends(sid: str, st: dict, book: Book, market: Market, now: datetime, res: DayResult):
+    horizon = max(config.SEASON["start"], (now.date() - timedelta(days=LOOKBACK)).isoformat())
+    seen = set(st.get("div_seen", []))
+    for a in sorted(set(book.positions) | set(book.qty_log)):
+        if a in ("cash", "bitcoin"):
+            continue
+        df = market.bars.get(config.ASSETS[a]["ticker"])
+        if df is None:
+            continue
+        for ts, row in df[(df["Dividends"] > 0) & (df.index >= pd.Timestamp(horizon))].iterrows():
+            day = ts.strftime("%Y-%m-%d")
+            key = f"{a}:{day}"
+            if key in seen:
+                continue
+            qty, per = book.qty_before(a, day), float(row["Dividends"])
+            if qty > 0 and config.ASSETS[a].get("dividend_ccy") == "USD":
+                fx = market.fx_asof(day)
+                if not fx:
+                    continue                      # sans le cours euro-dollar, on attend la prochaine exécution
+                per /= fx
+            seen.add(key)
+            f = book.dividend(a, per, qty, day, f"dividende du {_fr(day)} (Yahoo Finance), converti en euros")
+            if f:
+                res.fills.append(f)
+                res.note(now, sid, "dividende", f"{short(a)} verse {fr(f.amount, 2)} €, dont {fr(f.tax, 2)} € d'impôt retenu.")
+    st["div_seen"] = sorted(k for k in seen if k.rsplit(":", 1)[-1] >= horizon)
+
+
+def closes(market: Market, day: str) -> dict[str, float]:
+    return {a: p for a in config.ASSETS if (p := market.close_price(a, day))}
+
+
+def run_day(state: dict, market: Market, decide_ai=None, ledger: list[dict] | None = None) -> DayResult:
+    """Fait avancer la saison d'une exécution. `decide_ai` fournit la décision des gérants IA."""
+    now, res = market.now, DayResult()
+    done = market.sessions(config.SEASON["start"])
+    over = now.astimezone(ROME).date().isoformat() > config.SEASON["end"]
+    prices = closes(market, done[-1] if done else now.astimezone(ROME).date().isoformat())
+    for cfg in config.STRATEGIES:
+        sid = cfg["id"]
+        st = state["strategies"].setdefault(sid, new_strategy(sid))
+        book = Book(sid, st["book"])
+        _settle(sid, st, book, market, now, res)
+        _dividends(sid, st, book, market, now, res)
+        st["book"] = book.to_dict()
+        if over:                       # saison terminée : les portefeuilles restent en l'état, plus aucune décision
+            st["pending"] = None
+            continue
+        try:
+            if cfg["kind"] == "ai":
+                dec = decide_ai(cfg, st, market, book.weights(prices), book.value(prices)) if decide_ai else None
+            else:
+                dec = RULES[cfg["kind"]](cfg, st, market)
+        except DataMissing as e:
+            res.note(now, sid, "alerte", f"Pas de décision ce soir : {e}. Portefeuille inchangé.")
+            continue
+        except Exception as e:         # une stratégie en panne ne bloque pas les autres
+            if type(e).__name__ == "AIUnavailable":
+                res.note(now, sid, "alerte", f"Gérant IA indisponible : {e}. Portefeuille inchangé, nouvel essai à la "
+                                             "prochaine exécution.")
+            else:
+                log.exception("Décision impossible pour %s", sid)
+                res.note(now, sid, "alerte", f"Décision impossible ({type(e).__name__}) : portefeuille inchangé.")
+            continue
+        if dec is None:
+            continue
+        res.note(now, sid, "decision", dec.reason)
+        st["targets"] = dict(dec.targets)
+        st["last_decision"] = market.last_date(config.ASSETS["sp500"]["signal"]) or now.strftime("%Y-%m-%d")
+        if dec.execute:
+            st["pending"] = {"targets": dict(dec.targets), "reason": dec.reason, "created": now.isoformat(timespec="seconds"),
+                             "eligible": eligible_day(now)}
+    _stamp_duty(state, market, res, now, ledger or [])
+    state["version"], state["runs"] = 4, state.get("runs", 0) + 1
+    state["last_run"] = now.isoformat(timespec="seconds")
+    return res
+
+
+def _quarter_ends(after: str, before: str) -> list[str]:
+    a, b = date.fromisoformat(after), date.fromisoformat(before)
+    ends = [date(y, m, d) for y in range(a.year, b.year + 1) for m, d in ((3, 31), (6, 30), (9, 30), (12, 31))]
+    return [q.isoformat() for q in ends if a < q < b]
+
+
+def _stamp_duty(state: dict, market: Market, res: DayResult, now: datetime, ledger: list[dict]):
+    """Impôt de timbre : 0,2 % par an de la valeur des titres, prélevé à la fin de chaque trimestre écoulé."""
+    today, start = now.astimezone(ROME).date().isoformat(), config.SEASON["start"]
+    rows = ledger + [f.row() for f in res.fills]
+    for sid, st in state["strategies"].items():
+        for q in _quarter_ends(st.get("bollo_until", start), today):
+            done = [s for s in market.sessions(start) if s <= q]
+            if not done:
+                continue
+            dates = [valuation.day_before(start)] + done + ([q] if done[-1] < q else [])
+            due = valuation.replay([r for r in rows if r["strategy"] == sid], config.CAPITAL, dates, market.close_price, sid)[-1]["bollo_due"]
+            st["bollo_until"] = q
+            if due < 0.005:
+                continue
+            due = round(due, 2)
+            book = Book(sid, st["book"])
+            book.cash -= due
+            st["book"] = book.to_dict()
+            f = Fill(q, sid, "timbre", "TIMBRE", 0.0, 0.0, 0.0, due, 0.0, 0.0, 0.0, 0.0, 0.0,
+                     f"Impôt de timbre (0,2 % par an), trimestre clos le {_fr(q)}", "calculé sur la valeur quotidienne du portefeuille")
+            res.fills.append(f)
+            rows.append(f.row())
 
 
 def _fr(day: str) -> str:
@@ -38,254 +185,26 @@ def _fr(day: str) -> str:
     return f"{d}/{m}/{y}"
 
 
-def latest_prices(market: Market) -> dict[str, float]:
-    out = {}
-    for sym in config.ASSETS:
-        px, _ = market.live_price(sym)
-        if px:
-            out[sym] = px
-    return out
-
-
-class DayResult:
-    def __init__(self):
-        self.fills: list[Fill] = []
-        self.journal: list[dict] = []
-        self.equity_rows: list[dict] = []
-        self.decisions: list[dict] = []   # décisions du jour, reprises par la version Italie
-
-    def note(self, now: datetime, sid: str, kind: str, text: str):
-        self.journal.append({"ts": now.isoformat(timespec="seconds"), "date": now.strftime("%Y-%m-%d"),
-                             "strategy": sid, "kind": kind, "text": text})
-
-
-def valuation_date(now: datetime) -> str:
-    """Jour de bourse que décrit une valorisation : la séance new-yorkaise du jour une fois ouverte, sinon la veille.
-
-    Une exécution retardée en pleine nuit reste ainsi rattachée à la séance qu'elle évalue.
-    """
-    ny = now.astimezone(NY)
-    if (ny.hour, ny.minute) < (9, 30):
-        ny -= timedelta(days=1)
-    return ny.strftime("%Y-%m-%d")
-
-
-def _session_opened(now: datetime) -> str | None:
-    """Date (New York) de la séance du jour si Wall Street a déjà ouvert (9 h 30, jour de semaine).
-
-    Un ordre décidé après l'ouverture ne peut pas être exécuté au prix d'ouverture de cette même séance.
-    """
-    ny = now.astimezone(NY)
-    if ny.weekday() < 5 and (ny.hour, ny.minute) >= (9, 30):
-        return ny.strftime("%Y-%m-%d")
-    return None
-
-
-def _pct(x: float) -> str:
-    return f"{x * 100:+.1f} %".replace(".", ",")
-
-
-def update_guard(state: dict, prices: dict[str, float], now: datetime) -> tuple[float, str | None]:
-    """Garde-fou de la division offensive : renvoie (facteur d'exposition, changement « on »/« off » ou None)."""
-    g = config.GUARD
-    div = g["division"]
-    gs = state.setdefault("guards", {}).setdefault(div, {"active": False, "peak": None, "since": None})
-    if now.strftime("%Y-%m-%d") < config.DIVISIONS[div]["start"]:
-        return 1.0, None
-    total = 0.0
-    for sid in config.division_ids(div):
-        st = state["strategies"].get(sid)
-        if st:
-            total += Book(sid, st["book"], capital=config.capital_of(sid)).equity(prices)
-    if total <= 0:
-        return (g["factor"] if gs["active"] else 1.0), None
-    peak = max(float(gs.get("peak") or 0.0), total)
-    dd = total / peak - 1
-    gs.update({"peak": round(peak, 4), "equity": round(total, 4), "dd": round(dd, 6)})
-    change = None
-    if not g.get("enabled", True):
-        if gs.get("active"):          # garde-fou coupé alors qu'il était actif : retour à l'exposition normale
-            gs.update({"active": False, "since": now.isoformat(timespec="seconds")})
-            return 1.0, "off"
-        return 1.0, None
-    if not gs["active"] and dd <= g["trigger"]:
-        gs.update({"active": True, "since": now.isoformat(timespec="seconds")})
-        change = "on"
-    elif gs["active"] and dd >= g["release"]:
-        gs.update({"active": False, "since": now.isoformat(timespec="seconds")})
-        change = "off"
-    return (g["factor"] if gs["active"] else 1.0), change
-
-
-def run_day(state: dict, market: Market, decide_ai=None) -> DayResult:
-    """Fait avancer le championnat d'une exécution. `decide_ai` fournit la décision des gérants IA."""
-    now = market.now
-    today = now.strftime("%Y-%m-%d")
-    opened = _session_opened(now)
-    vdate = valuation_date(now)
-    res = DayResult()
-    prices = latest_prices(market)
-    factor, guard_change = update_guard(state, prices, now)
-    guard = state.get("guards", {}).get(config.GUARD["division"], {})
-
-    for cfg in config.STRATEGIES:
-        sid = cfg["id"]
-        capital = float(cfg.get("capital", config.CAPITAL))
-        start = config.DIVISIONS[cfg.get("division", "saison1")]["start"]
-        started = today >= start
-        st = state["strategies"].setdefault(sid, new_strategy_state(cfg))
-        book = Book(sid, st["book"], capital=capital)
-
-        # 1) dividendes détachés : versés sur les parts détenues la veille du détachement, une seule fois chacun
-        horizon = max(pd.Timestamp(start), pd.Timestamp(today) - timedelta(days=DIVIDEND_LOOKBACK_DAYS))
-        seen = {k for k in st.get("div_seen", []) if k.rsplit(":", 1)[-1] >= (horizon - timedelta(days=30)).strftime("%Y-%m-%d")}
-        for sym in sorted(set(book.positions) | set(book.qty_log)):
-            df = market.bars.get(sym)
-            if df is None or "Dividends" not in df:
-                continue
-            divs = df[(df["Dividends"] > 0) & (df.index >= horizon)]
-            for day, row in divs.iterrows():
-                ds = _d(day)
-                key = f"{sym}:{ds}"
-                if key in seen:
-                    continue
-                seen.add(key)
-                f = book.credit_dividend(sym, float(row["Dividends"]), ds, qty=book.qty_before(sym, ds))
-                if f:
-                    res.fills.append(f)
-                    res.note(now, sid, "dividende",
-                             f"Dividende {sym} : {money(float(row['Dividends']), 4)} $ par part, {money(f.notional)} $ encaissés.")
-        st["div_seen"] = sorted(seen)
-        st.pop("last_div_check", None)
-
-        # 2) ordre en attente : exécuté à l'ouverture de la première séance qui suit la décision
-        pend = st.get("pending")
-        if pend and started:
-            fill_prices, sources, dates, waiting = {}, {}, [], []
-            needed = set(pend["targets"]) | set(book.positions)
-            floor = (pd.Timestamp(start) - timedelta(days=1)).strftime("%Y-%m-%d")
-            for sym in needed:
-                after = pd.Timestamp(max(pend["after"].get(sym, pend["created_bar"]), floor))
-                df = market.bars.get(sym)
-                nxt = None if df is None else df[df.index > after]
-                if nxt is None or nxt.empty:
-                    waiting.append(sym)
-                    continue
-                day, row = nxt.index[0], nxt.iloc[0]
-                fill_prices[sym] = float(row["Open"])
-                sources[sym] = f"ouverture du {_fr(_d(day))} (Yahoo Finance)"
-                dates.append(_d(day))
-            if waiting:
-                age = (now.date() - datetime.fromisoformat(pend["created"]).date()).days
-                if age >= 5:
-                    res.note(now, sid, "alerte", f"Ordre en attente depuis {age} jours, prix absents pour "
-                                                 f"{', '.join(sorted(waiting))}.")
-            else:
-                fills = book.rebalance(pend["targets"], fill_prices, max(dates), pend["reason"], sources)
-                res.fills.extend(fills)
-                st["pending"] = None
-                if fills:
-                    res.note(now, sid, "execution", _describe(fills))
-                else:
-                    res.note(now, sid, "execution", "Aucun ordre nécessaire : le portefeuille était déjà aligné.")
-
-        # 3) décision du jour (le portefeuille à jour est visible par la règle)
-        st["book"] = book.to_dict()
-        rule = RULES.get(cfg["kind"])
-        decision: Decision | None = None
-        try:
-            if cfg["kind"] == "ai":
-                decision = (decide_ai(st, market, book.weights(prices), profile=cfg.get("profile", "prudent"),
-                                      capital=capital) if decide_ai else None)
-            elif rule:
-                decision = rule(st, market, book.weights(prices))
-        except Exception as e:  # une stratégie en panne ne bloque pas les autres
-            if type(e).__name__ == "AIUnavailable":
-                log.warning("Gérant IA indisponible (%s) : %s", sid, e)
-                res.note(now, sid, "alerte", f"Gérant IA indisponible : {e}. Portefeuille inchangé, "
-                                             "nouvel essai à la prochaine exécution.")
-            else:
-                log.exception("Décision impossible pour %s", sid)
-                res.note(now, sid, "alerte", f"Décision impossible ({type(e).__name__}) : portefeuille inchangé.")
-
-        guarded = cfg.get("division") == config.GUARD["division"] and not cfg.get("benchmark")
-        if decision is not None:
-            st["base_targets"] = dict(decision.targets)
-            if guarded and factor < 1:
-                decision.targets = {s: round(w * factor, 4) for s, w in decision.targets.items()}
-                decision.reason += (f" Garde-fou actif (holding offensif à {_pct(guard.get('dd', 0))} de son plus haut) :"
-                                    f" exposition divisée par deux.")
-        elif guarded and guard_change and st.get("base_targets") is not None:
-            targets = {s: round(w * factor, 4) for s, w in st["base_targets"].items()}
-            if guard_change == "on":
-                text = (f"Garde-fou activé : le holding offensif est à {_pct(guard.get('dd', 0))} de son plus haut, "
-                        f"au-delà de {_pct(config.GUARD['trigger'])} → exposition divisée par deux.")
-            else:
-                text = (f"Garde-fou levé : la perte du holding offensif est revenue à {_pct(guard.get('dd', 0))} "
-                        f"(seuil {_pct(config.GUARD['release'])}) → exposition normale.")
-            decision = Decision(targets, text, execution="live" if cfg["kind"] == "btc_trend" else "next_open")
-
-        if decision is not None:
-            res.note(now, sid, "decision", decision.reason)
-            res.decisions.append({"sid": sid, "targets": dict(decision.targets), "reason": decision.reason,
-                                  "created": now.isoformat(timespec="seconds")})
-            if not decision.targets and not book.positions:
-                st["pending"] = None          # déjà 100 % liquidités : rien à exécuter
-            elif decision.execution == "live" and started:
-                live = {s: prices[s] for s in set(decision.targets) | set(book.positions) if s in prices}
-                src = {s: f"prix en direct le {_fr(today)} à {now.strftime('%H:%M')} UTC (Yahoo Finance)" for s in live}
-                fills = book.rebalance(decision.targets, live, today, decision.reason, src)
-                res.fills.extend(fills)
-                st["pending"] = None
-                if fills:
-                    res.note(now, sid, "execution", _describe(fills))
-            else:
-                after = {}
-                for sym in set(decision.targets) | set(book.positions):
-                    if config.ASSETS.get(sym, {}).get("market") == "crypto":
-                        after[sym] = today           # crypto : ouverture de la prochaine journée UTC
-                    else:
-                        d = market.last_date(sym)
-                        after[sym] = _d(d) if d is not None else today
-                        if opened and opened > after[sym]:
-                            after[sym] = opened      # décidé après l'ouverture : exécution à la séance suivante
-                st["pending"] = {"targets": decision.targets, "reason": decision.reason, "after": after,
-                                 "created": now.isoformat(timespec="seconds"),
-                                 "created_bar": max(after.values()) if after else today}
-
-        # 4) valorisation au prix du marché (instantané ; le registre officiel est reconstruit séance par séance)
-        eq = book.equity(prices)
-        res.equity_rows.append({
-            "date": vdate, "strategy": sid, "equity": round(eq, 4), "cash": round(book.cash, 4),
-            "invested": round(book.market_value(prices), 4), "realized": round(book.realized, 4),
-            "unrealized": round(book.unrealized(prices), 4), "fees": round(book.fees, 4),
-            "dividends": round(book.dividends, 4),
-        })
-        st["book"] = book.to_dict()
-
-    state["version"] = 3
-    state["runs"] = state.get("runs", 0) + 1
-    state["last_run"] = now.isoformat(timespec="seconds")
-    return res
-
-
-def money(x: float, dec: int = 2) -> str:
-    s = f"{x:,.{dec}f}"
-    return s.replace(",", "\u202f").replace(".", ",")
-
-
-def _describe(fills: list[Fill], ccy: str = "$") -> str:
+def describe(fills: list[Fill], day: str) -> str:
     parts = []
     for f in fills:
-        if f.side not in ("ACHAT", "VENTE"):
-            continue
         verb = "Achat" if f.side == "ACHAT" else "Vente"
-        extra = ""
+        s = f"{verb} {short(f.asset)} : {fr(f.amount, 0)} € à {fr(f.price, 2)} €"
         if f.side == "VENTE":
-            net = f.realized - f.fee
-            extra = f", résultat {'+' if net >= 0 else '−'}{money(abs(net))} {ccy}"
-            if f.tax:
-                extra += f", impôt {money(f.tax)} {ccy}"
-        qty = f"{f.qty:.6f}".rstrip("0").rstrip(".").replace(".", ",")
-        parts.append(f"{verb} {qty} {f.symbol} à {money(f.price)} {ccy} ({money(f.notional, 0)} {ccy}){extra}")
-    return " · ".join(parts) if parts else "Aucun ordre."
+            s += f" ({'gain' if f.realized >= 0 else 'perte'} de {fr(abs(f.realized), 2)} €"
+            s += f", impôt {fr(f.tax, 2)} €)" if f.tax else ")"
+        parts.append(s)
+    return f"Le {_fr(day)} à 9 h. " + " · ".join(parts)
+
+
+def orders_from(pending: dict, book: Book, prices: dict[str, float]) -> list[dict]:
+    """Aperçu des ordres d'une décision en attente, aux dernières clôtures connues."""
+    trial = Book(book.sid, book.to_dict())
+    have = {a: p for a, p in prices.items()}
+    if any(a not in have for a in set(pending["targets"]) | set(trial.positions) | {"cash"}):
+        return []
+    fills = trial.rebalance(pending["targets"], have, pending["eligible"], "", {a: "" for a in have})
+    return [{"asset": f.asset, "side": f.side, "amount": round(f.amount, 2)} for f in fills if f.asset != "cash"]
+
+
+__all__ = ["Decision", "share", "run_day", "new_state", "eligible_day", "orders_from", "describe", "closes"]

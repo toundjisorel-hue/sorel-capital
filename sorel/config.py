@@ -1,195 +1,184 @@
-"""Réglages du championnat. Tout ce qui change le comportement des stratégies est ici."""
+"""Réglages de la saison. Tout ce qui change le comportement des stratégies est ici.
+
+Règle de base : on ne teste que ce qu'on peut acheter depuis l'Italie. Chaque produit figure au catalogue italien de
+Trade Republic (liste officielle consultée le 26/12/2026), est coté en euros sur Xetra (bitcoin : en direct dans
+l'application) et porte son ISIN. Les ETF américains ne servent que de thermomètre pour lire la tendance."""
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DATA_DIR = ROOT / "data"
+DATA_DIR = ROOT / "data" / "2027"          # la première saison, en dollars, reste archivée telle quelle dans data/
 SITE_DATA = ROOT / "site" / "data"
 
 SEASON = {
-    "name": "Saison 1",
-    "start": "2026-12-14",   # aucun ordre n'est exécuté avant cette date
-    "end": "2027-02-14",
+    "id": "2027",
+    "name": "Saison 2027",
+    "start": "2026-12-28",   # premiers ordres à l'ouverture de Xetra (9 h, heure de Rome)
+    "end": "2027-02-28",
 }
 
-# Deux divisions jouent en parallèle sur le marché réel, chacune avec son classement.
-DIVISIONS = {
-    "saison1": {"name": "Saison 1", "short": "Saison 1", "start": "2026-12-14", "end": "2027-02-14",
-                "pitch": "Quatre stratégies prudentes, 5 000 $ fictifs chacune."},
-    "offensive": {"name": "Division offensive", "short": "Offensive", "start": "2026-12-21", "end": "2027-02-14",
-                  "pitch": "Levier ×2 quand la tendance est bonne, les 3 actifs les plus forts du moment, "
-                           "bitcoin filtré et un gérant IA offensif : 25 000 $ fictifs."},
+CAPITAL = 5_000.0            # capital fictif de départ de chaque stratégie (€)
+
+# ---------------------------------------------------------------- Trade Republic (Italie)
+FEE = 1.0                    # € par ordre, mode « Best Price »
+MIN_ORDER = 25.0             # pas de micro-ordres
+SLIPPAGE = {"etf": 0.0011,   # écart de prix estimé : 1,09 € pour 1 000 € échangés
+            "btc": 0.008,    # bitcoin en direct : écart nettement plus large (0,5 à 1 % selon les sources)
+            "cash": 0.0}
+REBALANCE_BAND = 0.05        # une ligne n'est retouchée que si son poids s'écarte de plus de 5 points
+OPEN_HOUR = 9                # ouverture de Xetra
+SETTLED = (17, 40)           # clôture définitive (enchère de 17 h 30)
+
+# ---------------------------------------------------------------- Impôts italiens, « regime amministrato »
+TAX = {
+    "etf": 0.26,             # gains d'ETF : aucune compensation avec les pertes passées
+    "gov": 0.125,            # ETF d'obligations d'État (liste blanche)
+    "etc": 0.26,             # ETC (or) : gains compensables avec les pertes reportées
+    "btc": 0.33,             # bitcoin détenu en direct : 33 %, pertes compensables seulement entre cryptos
+    "cash": 0.26,            # intérêts du compte
+    "bollo": 0.002,          # impôt de timbre annuel sur la valeur des titres
+    "carry_years": 4,        # les pertes reportables expirent à la fin de la 4e année suivante
+}
+TAX_LABEL = {
+    "etf": "26 % sur chaque gain vendu ; une perte ne compense jamais un gain d'ETF",
+    "gov": "12,5 % (obligations d'État)",
+    "etc": "26 %, gains compensables avec les pertes des 4 années précédentes",
+    "btc": "33 % en direct, pertes compensables seulement entre cryptos",
+    "cash": "26 % sur les intérêts",
 }
 
-CAPITAL = 5_000.0        # capital fictif de départ par défaut ($)
-FEE_RATE = 0.001         # frais : 0,10 % du montant de chaque ordre
-SLIPPAGE = 0.0005        # prix d'exécution 0,05 % moins favorable que le prix affiché
-MIN_ORDER_USD = 25.0     # pas de micro-ordres
-REBALANCE_BAND = 0.03    # une ligne n'est retouchée que si son poids s'écarte de plus de 3 points
 
-HISTORY_START = "2023-06-01"   # assez d'historique pour la moyenne 200 jours et le rendement 12 mois
+def _a(short, long, group, product, ticker, isin, tax, signal, **extra):
+    return {"short": short, "long": long, "group": group, "product": product, "ticker": ticker, "isin": isin,
+            "tax": tax, "signal": signal, **extra}
+
 
 ASSETS = {
-    "SPY": {"name": "Actions US (S&P 500)", "short": "Actions US", "market": "us"},
-    "EFA": {"name": "Actions pays développés hors US", "short": "Actions monde", "market": "us"},
-    "EEM": {"name": "Actions pays émergents", "short": "Émergents", "market": "us"},
-    "IEF": {"name": "Obligations d'État US 7-10 ans", "short": "Oblig. 7-10 ans", "market": "us"},
-    "TLT": {"name": "Obligations d'État US 20 ans et plus", "short": "Oblig. 20 ans+", "market": "us"},
-    "GLD": {"name": "Or", "short": "Or", "market": "us"},
-    "DBC": {"name": "Matières premières", "short": "Matières premières", "market": "us"},
-    "VNQ": {"name": "Immobilier coté US", "short": "Immobilier", "market": "us"},
-    "SHY": {"name": "Trésor US 1-3 ans (quasi-liquidités)", "short": "Quasi-cash", "market": "us"},
-    "BTC-USD": {"name": "Bitcoin", "short": "Bitcoin", "market": "crypto"},
-    # Division offensive
-    "SSO": {"name": "S&P 500 avec levier ×2 (quotidien)", "short": "S&P ×2", "market": "us"},
-    "QQQ": {"name": "Nasdaq-100", "short": "Nasdaq-100", "market": "us"},
-    "IWM": {"name": "Petites capitalisations US (Russell 2000)", "short": "Small caps US", "market": "us"},
-    "XLK": {"name": "Secteur US : technologie", "short": "Tech US", "market": "us"},
-    "XLE": {"name": "Secteur US : énergie", "short": "Énergie US", "market": "us"},
-    "XLF": {"name": "Secteur US : finance", "short": "Finance US", "market": "us"},
-    "XLV": {"name": "Secteur US : santé", "short": "Santé US", "market": "us"},
-    "XLI": {"name": "Secteur US : industrie", "short": "Industrie US", "market": "us"},
-    "XLY": {"name": "Secteur US : consommation non essentielle", "short": "Conso. US", "market": "us"},
-    "XLP": {"name": "Secteur US : consommation de base", "short": "Conso. base US", "market": "us"},
-    "XLU": {"name": "Secteur US : services publics", "short": "Services publics US", "market": "us"},
-    "XLB": {"name": "Secteur US : matériaux", "short": "Matériaux US", "market": "us"},
+    "sp500": _a("S&P 500", "Les 500 plus grandes entreprises américaines", "Actions",
+                "iShares Core S&P 500 (Acc)", "SXR8.DE", "IE00B5BMR087", "etf", "SPY"),
+    "sp500x2": _a("S&P 500 ×2", "S&P 500 avec levier ×2 quotidien", "Levier",
+                  "Xtrackers S&P 500 2x Leveraged Daily Swap (Acc)", "DBPG.DE", "LU0411078552", "etf", "SPY"),
+    "nasdaq": _a("Nasdaq-100", "Les 100 plus grandes valeurs du Nasdaq", "Actions",
+                 "iShares Nasdaq 100 (Acc)", "SXRV.DE", "IE00B53SZB19", "etf", "QQQ"),
+    "nasdaqx2": _a("Nasdaq ×2", "Nasdaq-100 avec levier ×2 quotidien", "Levier",
+                   "Amundi Nasdaq-100 Daily (2x) Leveraged (Acc)", "L8I7.DE", "FR0010342592", "etf", "QQQ"),
+    "monde": _a("Monde hors US", "Actions des pays développés hors États-Unis", "Actions",
+                "Xtrackers MSCI World ex USA (Acc)", "EXUS.DE", "IE0006WW1TQ4", "etf", "EFA"),
+    "emergents": _a("Émergents", "Actions des pays émergents", "Actions",
+                    "iShares Core MSCI EM IMI (Acc)", "IS3N.DE", "IE00BKM4GZ66", "etf", "EEM"),
+    "smallcaps": _a("Petites valeurs US", "Petites entreprises américaines (Russell 2000)", "Actions",
+                    "SPDR Russell 2000 US Small Cap (Acc)", "ZPRR.DE", "IE00BJ38QD84", "etf", "IWM"),
+    "tech": _a("Technologie US", "Secteur technologie du S&P 500", "Secteurs",
+               "iShares S&P 500 Information Technology (Acc)", "QDVE.DE", "IE00B3WJKG14", "etf", "XLK"),
+    "energie": _a("Énergie US", "Secteur énergie du S&P 500", "Secteurs",
+                  "iShares S&P 500 Energy (Acc)", "QDVF.DE", "IE00B42NKQ00", "etf", "XLE"),
+    "finance": _a("Finance US", "Secteur finance du S&P 500", "Secteurs",
+                  "iShares S&P 500 Financials (Acc)", "QDVH.DE", "IE00B4JNQZ49", "etf", "XLF"),
+    "sante": _a("Santé US", "Secteur santé du S&P 500", "Secteurs",
+                "iShares S&P 500 Health Care (Acc)", "QDVG.DE", "IE00B43HR379", "etf", "XLV"),
+    "industrie": _a("Industrie US", "Secteur industrie du S&P 500", "Secteurs",
+                    "iShares S&P 500 Industrials (Acc)", "2B7C.DE", "IE00B4LN9N13", "etf", "XLI"),
+    "conso": _a("Conso. loisirs US", "Consommation non essentielle du S&P 500", "Secteurs",
+                "iShares S&P 500 Consumer Discretionary (Acc)", "QDVK.DE", "IE00B4MCHD36", "etf", "XLY"),
+    "consobase": _a("Conso. de base US", "Consommation de base du S&P 500", "Secteurs",
+                    "iShares S&P 500 Consumer Staples (Acc)", "2B7D.DE", "IE00B40B8R38", "etf", "XLP"),
+    "services": _a("Services publics US", "Électricité, gaz, eau du S&P 500", "Secteurs",
+                   "iShares S&P 500 Utilities (Acc)", "2B7A.DE", "IE00B4KBBD01", "etf", "XLU"),
+    "materiaux": _a("Matériaux US", "Secteur matériaux du S&P 500", "Secteurs",
+                    "iShares S&P 500 Materials (Acc)", "2B7B.DE", "IE00B4MKCJ84", "etf", "XLB"),
+    "or": _a("Or", "Or physique, conservé en coffre", "Matières premières",
+             "iShares Physical Gold ETC", "PPFB.DE", "IE00B4ND3602", "etc", "GLD"),
+    "matieres": _a("Matières premières", "Panier énergie, métaux, agriculture", "Matières premières",
+                   "iShares Diversified Commodity Swap (Acc)", "SXRS.DE", "IE00BDFL4P12", "etf", "DBC"),
+    "oblig10": _a("Oblig. US 7-10 ans", "Obligations d'État américaines 7-10 ans", "Obligations",
+                  "iShares $ Treasury Bond 7-10yr (Dist)", "IUSM.DE", "IE00B1FZS798", "gov", "IEF", dividend_ccy="USD"),
+    "oblig20": _a("Oblig. US 20 ans+", "Obligations d'État américaines 20 ans et plus", "Obligations",
+                  "iShares $ Treasury Bond 20+yr (Dist)", "IS04.DE", "IE00BSKRJZ44", "gov", "TLT", dividend_ccy="USD"),
+    "immobilier": _a("Immobilier US", "Immobilier coté américain", "Immobilier",
+                     "iShares US Property Yield (Dist)", "IQQ7.DE", "IE00B1FZSF77", "etf", "VNQ", dividend_ccy="USD"),
+    "bitcoin": _a("Bitcoin", "Bitcoin acheté en direct dans l'application", "Crypto",
+                  "Bitcoin (section Crypto de Trade Republic)", "BTC-EUR", None, "btc", "BTC-USD"),
+    "cash": _a("Compte rémunéré", "Argent en attente sur le compte, aucun ordre à passer", "Liquidités",
+               "Liquidités du compte, rémunérées au taux de la BCE", "XEON.DE", "LU0290358497", "cash", "SHY"),
+}
+FX = "EURUSD=X"
+CALENDAR = "SXR8.DE"         # séances de Xetra servant de calendrier
+SIGNAL_START = "2023-06-01"  # assez d'historique pour la moyenne 200 jours et le rendement 12 mois
+EU_START = "2025-06-01"
+
+# Tendance : entrée au-dessus de la moyenne 200 jours + marge, sortie en dessous de la moyenne − marge.
+# Marge de 3 % (5 % pour le bitcoin) : 2 à 4 changements par an seulement, donc peu d'impôts et peu de frais.
+TRENDS = {
+    "sp500": {"signal": "SPY", "n": 200, "band": 0.03},
+    "nasdaq": {"signal": "QQQ", "n": 200, "band": 0.03},
+    "bitcoin": {"signal": "BTC-USD", "n": 200, "band": 0.05},
 }
 
-TREND_ASSETS = ["SPY", "EFA", "EEM", "IEF", "TLT", "GLD", "DBC", "VNQ"]
-AI_UNIVERSE = ["SPY", "EFA", "EEM", "IEF", "TLT", "GLD", "DBC", "VNQ", "SHY", "BTC-USD"]
-ROTATION_UNIVERSE = ["QQQ", "XLK", "XLE", "XLF", "XLV", "XLI", "XLY", "XLP", "XLU", "XLB", "IWM", "EEM", "EFA",
-                     "GLD", "TLT"]
-AI_OFF_UNIVERSE = ["SPY", "QQQ", "SSO", "IWM", "XLK", "XLE", "XLF", "XLV", "XLI", "XLY", "XLP", "XLU", "XLB",
-                   "EFA", "EEM", "GLD", "TLT", "IEF", "SHY", "BTC-USD"]
+ROTATION = {"universe": ["nasdaq", "tech", "energie", "finance", "sante", "industrie", "conso", "consobase", "services",
+                         "materiaux", "smallcaps", "emergents", "monde", "or", "oblig20"],
+            "top": 3, "keep": 6}
 
-# Les compétiteurs. La référence n'entre pas dans les classements.
+AI = {
+    "prudent": {"universe": ["sp500", "monde", "emergents", "oblig10", "oblig20", "or", "matieres", "immobilier", "bitcoin"],
+                "max_weight": 0.30},
+    "offensif": {"universe": ["sp500", "nasdaq", "sp500x2", "smallcaps", "tech", "energie", "finance", "sante", "industrie",
+                              "conso", "consobase", "services", "materiaux", "monde", "emergents", "or", "oblig20", "bitcoin"],
+                 "max_weight": 0.40},
+}
+
+# Les compétiteurs. La référence n'entre pas dans le classement.
 STRATEGIES = [
-    {"id": "tendance", "name": "Tendance 8 actifs", "kind": "trend8", "color": "#338ced", "division": "saison1",
-     "capital": 5_000.0,
-     "pitch": "8 classes d'actifs, chacune gardée seulement si son prix est au-dessus de sa moyenne 200 jours."},
-    {"id": "momentum", "name": "Double momentum", "kind": "gem", "color": "#c56be0", "division": "saison1",
-     "capital": 5_000.0,
-     "pitch": "Chaque mois : actions US ou monde si elles battent le cash sur 12 mois, sinon obligations."},
-    {"id": "bitcoin", "name": "Bitcoin filtré", "kind": "btc_trend", "color": "#e76624", "division": "saison1",
-     "capital": 5_000.0,
-     "pitch": "100 % bitcoin quand il est au-dessus de sa moyenne 200 jours, sinon 100 % cash."},
-    {"id": "ia", "name": "Gérant IA", "kind": "ai", "profile": "prudent", "color": "#00a888", "division": "saison1",
-     "capital": 5_000.0,
-     "pitch": "Un LLM lit le marché et l'actualité chaque semaine et compose son portefeuille (max 30 % par ligne)."},
-    {"id": "sp500", "name": "S&P 500 (référence)", "kind": "buy_hold", "color": "#9c9c9c", "benchmark": True,
-     "division": "saison1", "capital": 5_000.0,
-     "pitch": "Achat-conservation de l'indice américain : la barre à battre."},
-    # ---------------------------------------------------------------- Division offensive
-    {"id": "turbo", "name": "S&P ×2 + tendance", "kind": "lev_trend", "color": "#ff5c8a", "division": "offensive",
-     "capital": 8_000.0,
-     "pitch": "S&P 500 avec levier ×2 tant qu'il est au-dessus de sa moyenne 200 jours ; dessous, quasi-cash."},
-    {"id": "rotation", "name": "Rotation croissance", "kind": "rotation", "color": "#ffb020", "division": "offensive",
-     "capital": 6_000.0,
-     "pitch": "Chaque mois, les 3 actifs les plus forts sur 3, 6 et 12 mois parmi 15 (Nasdaq, secteurs US, "
-              "small caps, monde, or, obligations longues)."},
-    {"id": "btc_off", "name": "Bitcoin offensif", "kind": "btc_trend", "color": "#f7b500", "division": "offensive",
-     "capital": 6_000.0,
-     "pitch": "Mêmes règles que Bitcoin filtré, avec 6 000 $ : bitcoin au-dessus de sa moyenne 200 jours, sinon cash."},
-    {"id": "ia_off", "name": "Gérant IA offensif", "kind": "ai", "profile": "offensive", "color": "#7c5cff",
-     "division": "offensive", "capital": 5_000.0,
-     "pitch": "Un LLM chasse la croissance chaque semaine : jusqu'à 40 % par ligne, levier possible via le S&P ×2."},
+    {"id": "sorel", "name": "Sorel 2027", "mono": "S", "kind": "mix", "color": "#3dd6c6", "risk": "équilibré", "flagship": True,
+     "parts": [{"w": 0.30, "hold": "sp500"}, {"w": 0.40, "trend": "sp500", "on": "sp500x2"}, {"w": 0.30, "hold": "or"}],
+     "pitch": "30 % S&P 500, 30 % or, et 40 % de S&P 500 ×2 seulement quand la tendance est bonne. "
+              "Sinon, ces 40 % attendent sur le compte rémunéré."},
+    {"id": "turbo", "name": "Sorel Turbo", "mono": "T", "kind": "mix", "color": "#ff5c8a", "risk": "offensif",
+     "parts": [{"w": 0.20, "hold": "nasdaq"}, {"w": 0.40, "trend": "nasdaq", "on": "nasdaqx2"}, {"w": 0.30, "hold": "or"},
+               {"w": 0.10, "trend": "bitcoin", "on": "bitcoin"}],
+     "pitch": "La version musclée : 20 % Nasdaq, 30 % or, 40 % de Nasdaq ×2 et 10 % de bitcoin, ces deux derniers "
+              "seulement quand leur tendance est bonne."},
+    {"id": "moteur", "name": "S&P ×2 filtré", "mono": "×2", "kind": "mix", "color": "#7c5cff", "risk": "très offensif",
+     "parts": [{"w": 1.0, "trend": "sp500", "on": "sp500x2"}],
+     "pitch": "Tout sur le S&P 500 ×2 quand la tendance est bonne, tout sur le compte rémunéré quand elle casse."},
+    {"id": "bitcoin", "name": "Bitcoin filtré", "mono": "₿", "kind": "mix", "color": "#f7931a", "risk": "extrême",
+     "parts": [{"w": 1.0, "trend": "bitcoin", "on": "bitcoin"}],
+     "pitch": "Tout sur le bitcoin quand sa tendance est bonne, tout sur le compte rémunéré quand elle casse."},
+    {"id": "rotation", "name": "Les 3 plus forts", "mono": "3", "kind": "rotation", "color": "#ffb020", "risk": "offensif",
+     "pitch": "Chaque mois, les 3 actifs les plus forts parmi 15 (secteurs, Nasdaq, monde, or, obligations). "
+              "On garde un gagnant tant qu'il reste dans les 6 premiers."},
+    {"id": "ia", "name": "Gérant IA prudent", "mono": "IA", "kind": "ai", "profile": "prudent", "color": "#00a888", "risk": "équilibré",
+     "pitch": "Une IA lit le marché et l'actualité chaque vendredi et compose son portefeuille (30 % maximum par ligne)."},
+    {"id": "ia_off", "name": "Gérant IA offensif", "mono": "IA+", "kind": "ai", "profile": "offensif", "color": "#c56be0", "risk": "offensif",
+     "pitch": "La même IA en mode croissance : jusqu'à 40 % par ligne, levier possible avec le S&P 500 ×2."},
+    {"id": "sp500", "name": "S&P 500 gardé", "mono": "SP", "kind": "mix", "color": "#9c9c9c", "risk": "offensif", "benchmark": True,
+     "parts": [{"w": 1.0, "hold": "sp500"}],
+     "pitch": "On achète le S&P 500 le premier jour et on n'y touche plus : la barre à battre."},
 ]
 BENCHMARK = "sp500"
+FLAGSHIP = "sorel"
 
-TREND_BAND = 0.01     # tendance : entrée au-dessus de MM200 +1 %, sortie sous MM200 -1 %
-BTC_BAND = 0.02       # bitcoin : bande de ±2 % autour de la MM200
-AI_MAX_WEIGHT = 0.30  # gérant IA : 30 % maximum par ligne
-AI_OFF_MAX_WEIGHT = 0.40
-
-# Garde-fou de la division offensive : exposition divisée par deux si le holding perd plus de 25 %
-# depuis son plus haut, retour à la normale quand la perte repasse sous 20 %.
-# Testé le 19/12/2026 avec ce moteur (2019-2026, S&P ×2 + rotation + bitcoin) : il coûtait 6 points par an
-# (15,5 % au lieu de 21,5 %) pour une pire baisse à peine réduite (−32,9 % au lieu de −36,6 %), car il coupe
-# l'exposition au moment des rebonds. Désactivé : les filtres de tendance protègent déjà.
-GUARD = {"division": "offensive", "enabled": False, "trigger": -0.25, "release": -0.20, "factor": 0.5,
-         "note": "Garde-fou testé puis désactivé : de 2019 à 2026, diviser l'exposition par deux après une perte de "
-                 "25 % aurait coûté 6 points par an (15,5 % au lieu de 21,5 %) pour une pire baisse à peine réduite "
-                 "(−33 % au lieu de −37 %), car il coupe l'exposition au moment des rebonds. Les filtres de tendance "
-                 "protègent déjà ; la vraie protection, c'est la part du capital qu'on accepte d'y mettre."}
-
-# ---------------------------------------------------------------- Version achetable en Italie
-# Mêmes décisions, exécutées sur les équivalents européens (UCITS, ETC, ETP), en euros, avec la fiscalité italienne.
-ITALY = {
-    "start": "2026-12-14",
-    "fee_rate": 0.001,       # à remplacer par les frais réels de l'intermédiaire de Lexus
-    "slippage": 0.001,       # écart achat-vente plus large qu'à Wall Street
-    "min_order": 25.0,
-    "open_hour": 9,          # ouverture de Milan et de Xetra (heure de Rome)
-    "settled": (17, 40),     # clôture définitive (enchère de clôture à 17 h 30)
-    "tax_rate": 0.26,        # plus-values et dividendes
-    "gov_rate": 0.125,       # part investie en titres d'État (liste blanche)
-    "crypto_direct_rate": 0.33,  # bitcoin détenu en direct (pour comparaison ; ici on passe par un ETP)
-    "bollo": 0.002,          # impôt de timbre annuel sur la valeur du compte-titres
-    "carry_years": 4,        # les pertes reportables expirent fin de la 4e année suivante
-}
-
-# Classes fiscales : etf = gains en « redditi di capitale » (aucune compensation), pertes reportables ;
-# etf_gov = idem au taux réduit de 12,5 % ; etc / etp = « redditi diversi », gains compensables avec les pertes.
-EU = {
-    "SPY": {"ticker": "CSSPX.MI", "name": "iShares Core S&P 500 UCITS ETF (Acc)", "venue": "Milan", "tax": "etf"},
-    "SSO": {"ticker": "XS2L.MI", "name": "Xtrackers S&P 500 2x Leveraged Daily Swap UCITS ETF 1C", "venue": "Milan",
-            "tax": "etf"},
-    "QQQ": {"ticker": "CSNDX.MI", "name": "iShares Nasdaq 100 UCITS ETF (Acc)", "venue": "Milan", "tax": "etf"},
-    "XLK": {"ticker": "SXLK.MI", "name": "SPDR S&P U.S. Technology Select Sector UCITS ETF", "venue": "Milan",
-            "tax": "etf"},
-    "XLE": {"ticker": "SXLE.MI", "name": "SPDR S&P U.S. Energy Select Sector UCITS ETF", "venue": "Milan", "tax": "etf"},
-    "XLF": {"ticker": "SXLF.MI", "name": "SPDR S&P U.S. Financials Select Sector UCITS ETF", "venue": "Milan",
-            "tax": "etf"},
-    "XLV": {"ticker": "SXLV.MI", "name": "SPDR S&P U.S. Health Care Select Sector UCITS ETF", "venue": "Milan",
-            "tax": "etf"},
-    "XLI": {"ticker": "SXLI.MI", "name": "SPDR S&P U.S. Industrials Select Sector UCITS ETF", "venue": "Milan",
-            "tax": "etf"},
-    "XLY": {"ticker": "SXLY.MI", "name": "SPDR S&P U.S. Consumer Discretionary Select Sector UCITS ETF",
-            "venue": "Milan", "tax": "etf"},
-    "XLP": {"ticker": "SXLP.MI", "name": "SPDR S&P U.S. Consumer Staples Select Sector UCITS ETF", "venue": "Milan",
-            "tax": "etf"},
-    "XLU": {"ticker": "SXLU.MI", "name": "SPDR S&P U.S. Utilities Select Sector UCITS ETF", "venue": "Milan",
-            "tax": "etf"},
-    "XLB": {"ticker": "SXLB.MI", "name": "SPDR S&P U.S. Materials Select Sector UCITS ETF", "venue": "Milan",
-            "tax": "etf"},
-    "IWM": {"ticker": "R2US.MI", "name": "SPDR Russell 2000 US Small Cap UCITS ETF", "venue": "Milan", "tax": "etf"},
-    "EFA": {"ticker": "EXUS.MI", "name": "Xtrackers MSCI World ex USA UCITS ETF 1C", "venue": "Milan", "tax": "etf"},
-    "EEM": {"ticker": "EIMI.MI", "name": "iShares Core MSCI EM IMI UCITS ETF (Acc)", "venue": "Milan", "tax": "etf"},
-    "IEF": {"ticker": "IBTM.MI", "name": "iShares $ Treasury Bond 7-10yr UCITS ETF (Dist)", "venue": "Milan",
-            "tax": "etf_gov", "dividend_ccy": "USD"},
-    "TLT": {"ticker": "IS04.DE", "name": "iShares $ Treasury Bond 20+yr UCITS ETF (Dist)", "venue": "Xetra",
-            "tax": "etf_gov", "dividend_ccy": "USD"},
-    "SHY": {"ticker": "XEON.MI", "name": "Xtrackers II EUR Overnight Rate Swap UCITS ETF 1C (quasi-cash en euros)",
-            "venue": "Milan", "tax": "etf"},
-    "GLD": {"ticker": "SGLD.MI", "name": "Invesco Physical Gold ETC", "venue": "Milan", "tax": "etc"},
-    "DBC": {"ticker": "CMOD.MI", "name": "Invesco Bloomberg Commodity UCITS ETF", "venue": "Milan", "tax": "etf"},
-    "VNQ": {"ticker": "IUSP.MI", "name": "iShares US Property Yield UCITS ETF (Dist)", "venue": "Milan", "tax": "etf",
-            "dividend_ccy": "USD"},
-    "BTC-USD": {"ticker": "IB1T.DE", "name": "iShares Bitcoin ETP", "venue": "Xetra", "tax": "etp"},
-}
-EU_CALENDAR = "CSSPX.MI"   # séances de Milan servant de calendrier de valorisation
-FX = "EURUSD=X"
+# Stratégies de la première saison retirées après l'examen en euros, frais et impôts italiens compris (2005-2026).
+RETIRED = [
+    {"name": "Tendance 8 actifs", "why": "54 ordres par an : les frais et l'impôt mangent la moitié du gain."},
+    {"name": "Double momentum", "why": "Chaque changement déclenche 26 % d'impôt sur le gain, et le moteur est trop lent en crise."},
+]
 
 
 def strategy(sid: str) -> dict:
     return next(s for s in STRATEGIES if s["id"] == sid)
 
 
-def capital_of(sid: str) -> float:
-    return float(strategy(sid).get("capital", CAPITAL))
+def slip(asset: str) -> float:
+    t = ASSETS[asset]["tax"]
+    return SLIPPAGE["btc" if t == "btc" else "cash" if t == "cash" else "etf"]
 
 
-def start_of(sid: str) -> str:
-    return DIVISIONS[strategy(sid).get("division", "saison1")]["start"]
+def fee(asset: str) -> float:
+    return 0.0 if asset == "cash" else FEE
 
 
-def division_ids(div: str, benchmark: bool = False) -> list[str]:
-    return [s["id"] for s in STRATEGIES if s.get("division") == div and (benchmark or not s.get("benchmark"))]
+def signal_tickers() -> list[str]:
+    return sorted({a["signal"] for a in ASSETS.values()})
 
 
-def eu_ticker(symbol: str) -> str | None:
-    m = EU.get(symbol)
-    return m["ticker"] if m else None
-
-
-def eu_meta(ticker: str) -> dict:
-    return next(({**m, "us": us} for us, m in EU.items() if m["ticker"] == ticker), {})
+def product_tickers() -> list[str]:
+    return [a["ticker"] for a in ASSETS.values() if a["ticker"] != "BTC-EUR"]

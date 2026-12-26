@@ -1,40 +1,37 @@
 "use strict";
-/* Sorel Capital — console. Toutes les données viennent de data/dashboard.json, produit par le moteur. */
+/* Sorel Capital — console v4. Toutes les données viennent de data/dashboard.json, produit par le moteur. */
 
 const SVGNS = "http://www.w3.org/2000/svg";
 const ICONS = {
   home: '<path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v10h14V10"/>',
   trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
-  wallet: '<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M16 12.5h2M3 9h15a3 3 0 0 0-3-3"/>',
   swap: '<path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/>',
   book: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5M8 7h7"/>',
-  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
   pulse: '<path d="M3 12h4l2-5 4 10 2-5h6"/>',
-  prev: '<path d="M18 6 9 12l9 6zM6 6v12"/>',
-  next: '<path d="m6 6 9 6-9 6zM18 6v12"/>',
-  open: '<path d="M7 17 17 7M8 7h9v9"/>',
-  trend: '<path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
-  shield: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-  cpu: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',
-  bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
-  euro: '<path d="M17.5 6.5a7 7 0 1 0 0 11"/><path d="M4 10h9M4 14h9"/>',
+  shield: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/>',
+  layers: '<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/>',
+  calc: '<rect x="5" y="3" width="14" height="18" rx="3"/><path d="M9 7h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.1.9-1.1 1.7M12 17h.01"/>',
 };
-const NAV = [
-  ["vue", "home", "Vue d'ensemble"], ["classement", "trophy", "Classement Saison 1"], ["offensive", "bolt", "Division offensive"],
-  ["italie", "euro", "Version Italie"], ["positions", "wallet", "Positions"], ["ordres", "swap", "Ordres"], ["journal", "book", "Journal"],
-  ["marche", "globe", "Marché"], ["sante", "pulse", "Santé du système"],
-];
-const TABS = [["vue", "home", "Vue"], ["classement", "trophy", "Saison 1"], ["offensive", "bolt", "Offensive"], ["italie", "euro", "Italie"], ["journal", "book", "Journal"]];
-const MONO = { tendance: "TE", momentum: "MO", bitcoin: "₿", ia: "IA", sp500: "SP", turbo: "×2", rotation: "RO", btc_off: "₿+", ia_off: "IA+" };
-const KIND = { decision: "décision", execution: "exécution", dividende: "dividende", alerte: "alerte", info: "info" };
+const NAV = [["vue", "home", "Vue d'ensemble"], ["classement", "trophy", "Classement"], ["actifs", "layers", "Actifs"], ["simulateur", "calc", "Simulateur"],
+  ["ordres", "swap", "Ordres"], ["journal", "book", "Journal"], ["methode", "help", "Méthode"], ["sante", "pulse", "Santé du système"]];
+const TABS = [["vue", "home", "Vue"], ["classement", "trophy", "Classement"], ["actifs", "layers", "Actifs"], ["simulateur", "calc", "Simulateur"], ["methode", "help", "Méthode"]];
+const KIND = { decision: "décision", execution: "exécution", dividende: "dividende", alerte: "alerte" };
 
 let DATA = null;
 let charts = [];
-let leaderIndex = 0;
-const ui = { tradeFilter: "all", journalFilter: "all", query: "" };
+const ui = { journal: "all", trades: "all", query: "", sim: null, amount: 1000 };
 
 /* ---------------------------------------------------------------- outils */
+// Espaces insécables à la française : jamais « 40 » en fin de ligne et « % » à la suivante.
+const typo = (t) => t.replace(/ ([?!:;%€»])/g, "\u00a0$1").replace(/« /g, "«\u00a0").replace(/(\d) (\d{3})(?!\d)/g, "$1\u202f$2");
+function append(el, kids) {
+  for (const k of kids.flat(Infinity)) {
+    if (k === null || k === undefined || k === false) continue;
+    el.append(k instanceof Node ? k : document.createTextNode(typo(String(k))));
+  }
+}
 function h(tag, attrs, ...kids) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
@@ -53,66 +50,47 @@ function s(tag, attrs, ...kids) {
   append(el, kids);
   return el;
 }
-function append(el, kids) {
-  for (const k of kids.flat(Infinity)) {
-    if (k === null || k === undefined || k === false) continue;
-    el.append(k instanceof Node ? k : document.createTextNode(String(k)));
-  }
-}
 function icon(name) {
   const el = s("svg", { viewBox: "0 0 24 24", width: "20", height: "20", fill: "none", stroke: "currentColor", "stroke-width": "2",
     "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true", class: "ico" });
   el.innerHTML = ICONS[name] || "";   // chaînes constantes ci-dessus, jamais des données
   return el;
 }
+const nil = (x) => x === null || x === undefined;
 const nf = (d) => new Intl.NumberFormat("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d });
-function money(x, d = 0) { return x === null || x === undefined ? "—" : `${nf(d).format(x)} $`; }
-function eur(x, d = 0) { return x === null || x === undefined ? "—" : `${nf(d).format(x)} €`; }
-function seur(x, d = 2) { return x === null || x === undefined ? "—" : `${x > 0 ? "+" : x < 0 ? "−" : ""}${nf(d).format(Math.abs(x))} €`; }
-function smoney(x, d = 2) { return x === null || x === undefined ? "—" : `${x > 0 ? "+" : x < 0 ? "−" : ""}${nf(d).format(Math.abs(x))} $`; }
-function pct(x, d = 2) { return x === null || x === undefined ? "—" : `${x > 0 ? "+" : x < 0 ? "−" : ""}${nf(d).format(Math.abs(x))} %`; }
-function plain(x, d = 1) { return x === null || x === undefined ? "—" : `${nf(d).format(x)} %`; }
-function tone(x) { return x === null || x === undefined || Math.abs(x) < 1e-9 ? "flat" : x > 0 ? "up" : "down"; }
-function arrow(x) { return x > 0 ? "▲" : x < 0 ? "▼" : "•"; }
-function chipPct(x) { return h("span", { class: `chip ${tone(x)}` }, arrow(x), " ", pct(x)); }
+const sign = (x) => (x > 0 ? "+" : x < 0 ? "−" : "");
+const num = (x, d = 0) => (nil(x) ? "—" : nf(d).format(x));
+const eur = (x, d = 0) => (nil(x) ? "—" : `${nf(d).format(x)} €`);
+const seur = (x, d = 2) => (nil(x) ? "—" : `${sign(x)}${nf(d).format(Math.abs(x))} €`);
+const pct = (x, d = 2) => (nil(x) ? "—" : `${sign(x)}${nf(d).format(Math.abs(x))} %`);
+const plain = (x, d = 1) => (nil(x) ? "—" : `${nf(d).format(x)} %`);
+const tone = (x) => (nil(x) || Math.abs(x) < 1e-9 ? "flat" : x > 0 ? "up" : "down");
+const chipPct = (x) => h("span", { class: `chip ${tone(x)}` }, x > 0 ? "▲" : x < 0 ? "▼" : "•", " ", pct(x));
+const chip = (label, t) => h("span", { class: `chip ${t || ""}` }, label);
 const MOIS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
-function dShort(iso) { if (!iso) return "—"; const [y, m, d] = iso.slice(0, 10).split("-"); return `${+d} ${MOIS[+m - 1]}`; }
-function dFr(iso) { if (!iso) return "—"; const [y, m, d] = iso.slice(0, 10).split("-"); return `${d}/${m}`; }
-function timeFr(iso) { const t = new Date(iso); return isNaN(t) ? "—" : t.toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); }
-function strat(id) { return DATA.strategies.find((x) => x.id === id); }
-function divs() { return DATA.divisions || []; }
-function division(id) { return divs().find((d) => d.id === id); }
-function divComps(id) { return DATA.strategies.filter((x) => !x.benchmark && (x.division || "saison1") === id).sort((a, b) => a.rank - b.rank); }
-function benchFor(divId) {
-  // référence S&P 500 ramenée au départ de la division (Saison 1 : la ligne telle quelle)
-  const b = DATA.strategies.find((x) => x.benchmark);
-  const d = division(divId);
-  if (!d || divId === "saison1" || !d.benchmark || !d.benchmark.base) return { ...b, data: b.series, cap: b.capital };
-  return { ...b, pnl_pct: d.benchmark.pnl_pct, data: d.benchmark.series, cap: d.benchmark.base, name: "S&P 500 (même période)" };
+const dShort = (iso) => { if (!iso) return "—"; const [, m, d] = iso.slice(0, 10).split("-"); return `${+d} ${MOIS[+m - 1]}`; };
+const dFr = (iso) => { if (!iso) return "—"; const [, m, d] = iso.slice(0, 10).split("-"); return `${d}/${m}`; };
+const timeFr = (iso) => { const t = new Date(iso); return isNaN(t) ? "—" : t.toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); };
+const strat = (id) => DATA.strategies.find((x) => x.id === id);
+const bench = () => DATA.strategies.find((x) => x.benchmark);
+const flagship = () => strat(DATA.flagship);
+const ranked = () => DATA.strategies.filter((x) => !x.benchmark).sort((a, b) => a.rank - b.rank);
+const soon = () => DATA.season.status === "à venir";
+const label = (a) => (DATA.labels[a] || { short: a }).short;
+const matches = (...f) => { const q = ui.query.trim().toLowerCase(); return !q || f.some((x) => String(x ?? "").toLowerCase().includes(q)); };
+function shade(hex) { const n = parseInt(hex.slice(1), 16), f = (v) => Math.max(0, Math.round(v * 0.55)); return `rgb(${f(n >> 16)}, ${f((n >> 8) & 255)}, ${f(n & 255)})`; }
+function mono(x, size) { return h("div", { class: "mono", style: { background: `linear-gradient(140deg, ${x.color}, ${shade(x.color)})`, width: size, height: size } }, x.mono); }
+function card(cls, title, sub, link, ...body) {
+  return h("div", { class: `card ${cls}` }, title ? h("div", { class: `card-head${link && link.classList.contains("legend") ? " wraps" : ""}` }, h("div", { class: "grow" }, h("h2", {}, title), sub ? h("div", { class: "sub" }, sub) : null), link || null) : null, body);
 }
-function itOf(id) { const it = DATA.italia; return it && it.strategies ? it.strategies.find((x) => x.id === id) : null; }
-function ordinal(n) { return `${n}${n === 1 ? "er" : "e"}`; }
-function color(id) { const x = strat(id); return x ? x.color : "#9c9c9c"; }
-function mono(id, size) {
-  return h("div", { class: "mono", style: { background: `linear-gradient(140deg, ${color(id)}, ${shade(color(id))})`, width: size, height: size } }, MONO[id] || "?");
-}
-function shade(hex) {
-  const n = parseInt(hex.slice(1), 16);
-  const f = (v) => Math.max(0, Math.round(v * 0.55));
-  return `rgb(${f(n >> 16)}, ${f((n >> 8) & 255)}, ${f(n & 255)})`;
-}
-function matches(...fields) {
-  const q = ui.query.trim().toLowerCase();
-  return !q || fields.some((f) => String(f ?? "").toLowerCase().includes(q));
-}
+const go = (href, text) => h("a", { class: "linkbtn", href }, text);
+const kv = (list) => h("div", { class: "kv" }, list.filter(Boolean).map(([k, v, t]) => h("div", {}, h("small", {}, k), h("b", { class: `num ${t || ""}` }, v))));
+const note = (...t) => h("p", { class: "note" }, t);
 
-/* ---------------------------------------------------------------- dessins SVG */
-function gauge(p, size = 240) {
-  const w = size, cx = w / 2, cy = w * 0.55, r = w * 0.4;
-  const pt = (t) => [cx + r * Math.cos(Math.PI - t * Math.PI), cy - r * Math.sin(Math.PI - t * Math.PI)];
-  const q = Math.max(0.001, Math.min(0.9999, p));
-  const [x0, y0] = pt(0), [x1, y1] = pt(1), [xp, yp] = pt(q);
-  const id = "g" + Math.random().toString(36).slice(2, 7);
+/* ---------------------------------------------------------------- dessins */
+function gauge(p, size = 300) {
+  const w = size, cx = w / 2, cy = w * 0.55, r = w * 0.4, pt = (t) => [cx + r * Math.cos(Math.PI - t * Math.PI), cy - r * Math.sin(Math.PI - t * Math.PI)];
+  const q = Math.max(0.001, Math.min(0.9999, p)), [x0, y0] = pt(0), [x1, y1] = pt(1), [xp, yp] = pt(q), id = "g" + Math.random().toString(36).slice(2, 7);
   return s("svg", { viewBox: `0 0 ${w} ${w * 0.62}`, width: "100%", style: `max-width:${w + 40}px`, role: "img", "aria-label": `Saison avancée à ${Math.round(p * 100)} %` },
     s("defs", {}, s("linearGradient", { id, x1: "0", y1: "0", x2: "1", y2: "0" },
       s("stop", { offset: "0", "stop-color": "#3d7bff" }), s("stop", { offset: ".55", "stop-color": "#3dd6c6" }), s("stop", { offset: "1", "stop-color": "#ffd166" }))),
@@ -120,621 +98,287 @@ function gauge(p, size = 240) {
     s("path", { d: `M${x0} ${y0} A${r} ${r} 0 0 1 ${xp} ${yp}`, fill: "none", stroke: `url(#${id})`, "stroke-width": 12, "stroke-linecap": "round" }),
     s("circle", { cx: xp, cy: yp, r: 10, fill: "#fff" }), s("circle", { cx: xp, cy: yp, r: 5, fill: "#3d7bff" }));
 }
-function ring(p, col, size = 108, label = "") {
-  const r = size / 2 - 8, c = 2 * Math.PI * r, q = Math.max(0, Math.min(1, p));
-  return h("div", { class: "ring-wrap" },
-    s("svg", { width: size, height: size, viewBox: `0 0 ${size} ${size}`, role: "img", "aria-label": label },
-      s("circle", { cx: size / 2, cy: size / 2, r, fill: "none", stroke: "rgba(255,255,255,.08)", "stroke-width": 8 }),
-      s("circle", { cx: size / 2, cy: size / 2, r, fill: "none", stroke: col, "stroke-width": 8, "stroke-linecap": "round",
-        "stroke-dasharray": c, "stroke-dashoffset": c * (1 - q), transform: `rotate(-90 ${size / 2} ${size / 2})`,
-        style: `filter: drop-shadow(0 0 6px ${col}66)` })),
-    h("div", { class: "in" }, h("b", { class: "num" }, `${Math.round(q * 100)} %`), h("small", {}, label)));
-}
-function dial(p, size = 74) {
-  const cx = size / 2, cy = size / 2, r = size / 2 - 7, a = Math.PI * (1 - Math.max(0, Math.min(1, p)));
-  return s("svg", { width: size, height: size, viewBox: `0 0 ${size} ${size}`, "aria-hidden": "true" },
-    s("circle", { cx, cy, r, fill: "rgba(255,255,255,.08)", stroke: "rgba(255,255,255,.18)" }),
-    s("path", { d: `M${cx - r + 6} ${cy} A${r - 6} ${r - 6} 0 0 1 ${cx + r - 6} ${cy}`, fill: "none", stroke: "rgba(255,255,255,.35)", "stroke-width": 3, "stroke-linecap": "round" }),
-    s("line", { x1: cx, y1: cy, x2: cx + (r - 10) * Math.cos(a), y2: cy - (r - 10) * Math.sin(a), stroke: "#fff", "stroke-width": 3, "stroke-linecap": "round" }),
-    s("circle", { cx, cy, r: 4, fill: "#fff" }));
-}
 function spark(values, col, w = 220, h0 = 54, ref = null) {
-  const all = [...values, ...(ref || [])].filter((v) => v !== null && v !== undefined);
-  if (values.length < 2 || !all.length) return h("div", { class: "faint", style: { fontSize: "12px", height: h0 + "px", display: "grid", placeItems: "center" } }, "Courbe disponible après 2 jours");
-  const lo = Math.min(...all), hi = Math.max(...all), span = hi - lo || 1;
+  const all = [...values, ...(ref || [])].filter((v) => !nil(v));
+  if (values.length < 3) return h("div", { class: "faint spark-empty", style: { height: h0 + "px" } }, "Courbe visible après 2 séances");
+  const lo = Math.min(...all), span = Math.max(...all) - lo || 1, id = "a" + Math.random().toString(36).slice(2, 7);
   const pts = (arr) => arr.map((v, i) => `${(i / (arr.length - 1)) * w},${h0 - 4 - ((v - lo) / span) * (h0 - 8)}`).join(" ");
-  const id = "a" + Math.random().toString(36).slice(2, 7);
   return s("svg", { viewBox: `0 0 ${w} ${h0}`, width: "100%", height: h0, preserveAspectRatio: "none", "aria-hidden": "true" },
     s("defs", {}, s("linearGradient", { id, x1: "0", y1: "0", x2: "0", y2: "1" }, s("stop", { offset: "0", "stop-color": col, "stop-opacity": ".35" }), s("stop", { offset: "1", "stop-color": col, "stop-opacity": "0" }))),
-    ref && ref.length > 1 ? s("polyline", { points: pts(ref), fill: "none", stroke: "#9c9c9c", "stroke-width": 1.5, "stroke-dasharray": "4 4" }) : null,
-    s("polygon", { points: `0,${h0} ${pts(values)} ${w},${h0}`, fill: `url(#${id})` }),
-    s("polyline", { points: pts(values), fill: "none", stroke: col, "stroke-width": 2, "stroke-linejoin": "round" }));
+    ref && ref.length > 2 ? s("polyline", { points: pts(ref), fill: "none", stroke: "#9c9c9c", "stroke-width": 1.5, "stroke-dasharray": "4 4" }) : null,
+    s("polygon", { points: `0,${h0} ${pts(values)} ${w},${h0}`, fill: `url(#${id})` }), s("polyline", { points: pts(values), fill: "none", stroke: col, "stroke-width": 2, "stroke-linejoin": "round" }));
 }
-
-/* ---------------------------------------------------------------- graphiques Chart.js */
-function lineChart(canvas, datasets, opts = {}) {
+function lineChart(canvas, datasets, labels) {
   if (!window.Chart) { canvas.replaceWith(h("div", { class: "empty" }, "Graphique indisponible hors ligne : voir le tableau.")); return; }
-  const c = new Chart(canvas, {
-    type: "line",
-    data: { labels: opts.labels, datasets },
-    options: {
-      responsive: true, maintainAspectRatio: false, animation: { duration: 600 }, interaction: { mode: "index", intersect: false },
-      plugins: { legend: { display: false },
-        tooltip: { backgroundColor: "rgba(10,14,26,.95)", borderColor: "rgba(255,255,255,.12)", borderWidth: 1, padding: 10,
-          titleColor: "#f1f3f8", bodyColor: "#c9cfdc", callbacks: { label: (ctx) => ` ${ctx.dataset.label} : ${pct(ctx.parsed.y)}` } } },
-      scales: {
-        x: { grid: { display: false }, ticks: { color: "rgba(241,243,248,.45)", maxTicksLimit: 7, maxRotation: 0 } },
-        y: { grid: { color: "rgba(255,255,255,.06)" }, border: { display: false },
-          ticks: { color: "rgba(241,243,248,.45)", callback: (v) => pct(v, 1) } },
-      },
-      elements: { point: { radius: 0, hoverRadius: 5, hitRadius: 12 }, line: { tension: 0.25, borderWidth: 2 } },
-    },
-  });
-  charts.push(c);
+  const grey = "rgba(241,243,248,.45)";
+  charts.push(new Chart(canvas, { type: "line", data: { labels, datasets }, options: {
+    responsive: true, maintainAspectRatio: false, animation: { duration: 500 }, interaction: { mode: "index", intersect: false },
+    plugins: { legend: { display: false }, tooltip: { backgroundColor: "rgba(10,14,26,.95)", borderColor: "rgba(255,255,255,.12)", borderWidth: 1, padding: 10,
+      titleColor: "#f1f3f8", bodyColor: "#c9cfdc", callbacks: { label: (c) => ` ${c.dataset.label} : ${pct(c.parsed.y)}` } } },
+    scales: { x: { grid: { display: false }, ticks: { color: grey, maxTicksLimit: 7, maxRotation: 0 } },
+      y: { grid: { color: "rgba(255,255,255,.06)" }, border: { display: false }, ticks: { color: grey, callback: (v) => pct(v, 1) } } },
+    elements: { point: { radius: 0, hoverRadius: 5, hitRadius: 12 }, line: { tension: 0.25, borderWidth: 2 } } } }));
 }
-function toPct(series, cap) { return series.map((p) => (p.v / cap - 1) * 100); }
+function seriesChart(list) {
+  const labels = [...new Set(list.flatMap((x) => x.data.map((p) => p.d)))].sort(), box = h("div", { class: "chart-box" });
+  if (labels.length < 3) { box.classList.add("sm"); box.append(h("div", { class: "empty" }, "La courbe apparaîtra après les premières séances.")); return box; }
+  const canvas = h("canvas", { role: "img", "aria-label": "Évolution en % depuis le départ" });
+  box.append(canvas);
+  const ds = list.map((x) => {
+    const m = Object.fromEntries(x.data.map((p) => [p.d, (p.v / x.cap - 1) * 100])); let last = null;
+    return { label: x.label, data: labels.map((d) => (d in m ? (last = m[d]) : last)), borderColor: x.color, borderDash: x.dash ? [6, 5] : undefined, backgroundColor: x.fill ? "rgba(61,214,198,.08)" : "transparent", fill: !!x.fill };
+  });
+  requestAnimationFrame(() => lineChart(canvas, ds, labels.map(dFr)));
+  const rows = labels.map((d, i) => h("tr", {}, h("td", {}, dFr(d)), ds.map((x) => h("td", { class: "r num" }, pct(x.data[i]))))).reverse();
+  return h("div", {}, box, h("details", {}, h("summary", { class: "faint" }, "Voir le tableau"),
+    h("div", { class: "table-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Date"), list.map((x) => h("th", { class: "r" }, x.label)))), h("tbody", {}, rows)))));
+}
+const legend = (...items) => h("div", { class: "legend" }, items.map(([c, t]) => h("span", {}, h("i", c ? { style: { background: c } } : { class: "dash" }), t)));
 
-/* ---------------------------------------------------------------- vues */
+/* ---------------------------------------------------------------- morceaux communs */
 function banner() {
-  const out = [];
-  const se = DATA.season;
-  if (se.status === "à venir") {
-    out.push(h("div", { class: "banner" }, icon("clock"),
-      h("span", {}, `La ${se.name} démarre le ${dShort(se.start)} à l'ouverture de Wall Street. Les premiers ordres sont prêts ; aucun n'est exécuté avant.`)));
-  }
-  if (!DATA.health.ok && DATA.health.errors.length) {
-    out.push(h("div", { class: "banner warn" }, icon("shield"), h("span", {}, DATA.health.errors.slice(0, 2).join(" · "))));
-  }
+  const out = [], H = DATA.health;
+  if (soon()) out.push(h("div", { class: "banner" }, icon("clock"), h("span", {}, `Départ le ${dShort(DATA.season.start)} à 9 h, à l'ouverture de Xetra. Les premiers ordres sont prêts ; aucun n'est exécuté avant.`)));
+  if (DATA.season.status === "terminée") out.push(h("div", { class: "banner" }, icon("trophy"), h("span", {}, "Saison terminée : les verdicts sont définitifs.")));
+  if (!H.ok && H.errors.length) out.push(h("div", { class: "banner warn" }, icon("shield"), h("span", {}, H.errors.slice(0, 2).join(" · "))));
   return out;
 }
-
-function viewOverview() {
-  const H = DATA.holding, se = DATA.season;
-  const comps = divComps("saison1");
-  const bench = DATA.strategies.find((x) => x.benchmark);
-  const everyone = [...comps, ...divComps("offensive")];
-
-  const capital = h("div", { class: "card span-5" },
-    h("div", { class: "card-head" },
-      h("div", {}, h("h2", {}, "Capital Sorel — Saison 1"), h("div", { class: "sub" }, `4 stratégies · ${money(H.capital)} fictifs au départ`)),
-      h("div", { style: { display: "flex", alignItems: "center", gap: "8px" } }, h("span", { class: "faint nowrap", style: { fontSize: "11px" } }, "Marché réel"), h("div", { class: "toggle", title: "Prix réels Yahoo Finance" }))),
-    h("div", { class: "gauge-wrap" }, gauge((se.progress_pct || 0) / 100, 300),
-      h("div", { class: "gauge-center" },
-        h("div", { class: "label" }, se.status === "à venir" ? "Saison à venir" : `Jour ${se.day} sur ${se.days_total}`),
-        h("div", { class: "huge num" }, money(H.equity)),
-        h("div", { style: { marginTop: "8px" } }, chipPct(H.pnl_pct)))),
-    h("div", { class: "gauge-ends" }, h("span", {}, dShort(se.start)), h("span", {}, dShort(se.end))),
-    h("div", { class: "tiles" },
-      h("div", { class: "tile primary" }, h("b", { class: "num" }, H.orders), h("span", {}, "ordres exécutés")),
-      h("div", { class: "tile" }, h("b", { class: "num" }, H.positions), h("span", {}, "positions ouvertes")),
-      h("div", { class: "tile" }, h("b", { class: "num" }, money(H.fees, 2)), h("span", {}, "frais payés"))));
-
-  const leader = everyone[((leaderIndex % everyone.length) + everyone.length) % everyone.length];
-  const lref = benchFor(leader.division || "saison1");
-  const ldiv = division(leader.division || "saison1");
-  const player = h("div", { class: "card span-7" },
-    h("div", { class: "player" },
-      h("div", { class: "cover", style: { background: `linear-gradient(140deg, ${leader.color}, ${shade(leader.color)})` } },
-        h("strong", {}, MONO[leader.id]), h("small", {}, `${ordinal(leader.rank)} · ${ldiv ? ldiv.short : "Saison 1"}`)),
-      h("div", { style: { minWidth: 0 } },
-        h("div", { class: "faint", style: { fontSize: "11px", letterSpacing: "1.2px", textTransform: "uppercase" } }, "Stratégie à la une"),
-        h("div", { style: { fontSize: "21px", fontWeight: 700, letterSpacing: "-.4px", margin: "4px 0" } }, leader.name),
-        h("div", { class: "pitch" }, leader.pitch),
-        h("div", { style: { display: "flex", alignItems: "baseline", gap: "12px", marginTop: "10px", flexWrap: "wrap" } },
-          h("span", { class: "big num" }, money(leader.equity)), chipPct(leader.pnl_pct),
-          h("span", { class: "faint", style: { fontSize: "12px" } }, `S&P 500 : ${pct(lref.pnl_pct)}`)),
-        h("div", { class: "controls" },
-          h("button", { class: "ctl", "aria-label": "Stratégie précédente", onclick: () => { leaderIndex--; render(); } }, icon("prev")),
-          h("a", { class: "ctl main", href: `#/strategie/${leader.id}`, "aria-label": "Ouvrir le détail" }, icon("open")),
-          h("button", { class: "ctl", "aria-label": "Stratégie suivante", onclick: () => { leaderIndex++; render(); } }, icon("next")),
-          h("span", { class: "faint", style: { fontSize: "12px" } }, `${leader.positions.length} position(s) · ${leader.orders} ordre(s)`))),
-      h("div", { class: "vslider", title: `${plain(leader.exposure_pct, 0)} du capital investi` },
-        h("i", { style: { height: `${Math.min(100, leader.exposure_pct || 0)}%` } }),
-        h("b", { style: { bottom: `${Math.min(100, leader.exposure_pct || 0)}%` } }), h("span", {}, plain(leader.exposure_pct, 0)))),
-    h("div", { class: "player-foot" },
-      h("div", { class: "legend" }, h("span", {}, h("i", { style: { background: leader.color } }), leader.name), h("span", {}, h("i", { class: "dash" }), "S&P 500 sur la même période")),
-      spark(leader.series.map((p) => p.v), leader.color, 600, 70, lref.data.map((p) => p.v / lref.cap * leader.capital))));
-
-  const board = h("div", { class: "card span-7" },
-    h("div", { class: "card-head" }, h("div", {}, h("h2", {}, "Classement"), h("div", { class: "sub" }, "Performance depuis le début de la saison, frais compris")),
-      h("a", { class: "linkbtn", href: "#/classement" }, "Tout voir")),
-    leaderboard(comps, bench),
-    h("div", { class: "board-foot" },
-      h("div", {}, h("small", {}, "Leader contre S&P 500"), h("b", { class: `num ${tone(comps[0].vs_benchmark_pct)}` }, `${pct(comps[0].vs_benchmark_pct)}`)),
-      h("div", {}, h("small", {}, "Réalisé net (4 stratégies)"), h("b", { class: `num ${tone(H.realized_net)}` }, smoney(H.realized_net, 0))),
-      h("div", {}, h("small", {}, "Latent"), h("b", { class: `num ${tone(H.unrealized)}` }, smoney(H.unrealized, 0)))));
-
-  const above = DATA.market.filter((m) => ["SPY", "EFA", "EEM", "IEF", "TLT", "GLD", "DBC", "VNQ"].includes(m.symbol) && m.above_sma200).length;
-  const mtone = above >= 5 ? "good" : above >= 3 ? "mid" : "bad";
-  const dd = Math.abs(H.max_dd_pct || 0);
-  const ai = strat("ia");
-  const aiAlert = DATA.journal.find((j) => j.strategy === "ia");
-  const minis = h("div", { class: "span-5 minis" },
-    h("a", { class: `mini ${mtone}`, href: "#/marche" },
-      h("div", { class: "top" }, h("div", {}, h("h3", {}, "Tendance du marché"), h("small", {}, "Actifs au-dessus de leur moyenne 200 jours")), h("div", { class: "toggle" + (above >= 4 ? "" : " off") })),
-      h("div", { class: "icon" }, icon("trend")),
-      h("div", {}, h("b", { style: { fontSize: "22px" } }, `${above}/8`), h("small", {}, above >= 5 ? "  marché haussier" : above >= 3 ? "  marché mitigé" : "  marché baissier"))),
-    h("div", { class: "mini" },
-      h("div", { class: "top" }, h("div", {}, h("h3", {}, "Risque"), h("small", { style: { color: "var(--text-3)" } }, "Pire baisse du capital")), h("div", { class: "toggle off" })),
-      h("div", { style: { display: "grid", placeItems: "center" } }, dial(dd / 15)),
-      h("div", {}, h("b", { class: "num" }, dd > 0.005 ? `−${plain(dd, 2)}` : plain(0, 2)), h("small", { style: { color: "var(--text-3)" } }, "  sur 15 % tolérés"))),
-    h("div", { class: "mini blue" },
-      h("div", { class: "top" }, h("h3", {}, "Pilote auto"), h("div", { class: "toggle", style: { background: "rgba(255,255,255,.3)" } })),
-      h("div", { class: "icon" }, icon("clock")),
-      h("small", {}, "Chaque soir vers 22 h 35, après la clôture de Wall Street")),
-    h("a", { class: "mini", href: "#/strategie/ia" },
-      h("div", { class: "top" }, h("h3", {}, "Gérant IA"), h("span", { class: `chip ${aiAlert && aiAlert.kind === "alerte" ? "warn" : "blue"}` }, aiAlert && aiAlert.kind === "alerte" ? "en attente" : "actif")),
-      h("div", { class: "icon", style: { background: "rgba(0,168,136,.25)" } }, icon("cpu")),
-      h("small", { style: { color: "var(--text-2)" } }, ai ? `${pct(ai.pnl_pct)} · ${ai.positions.length} ligne(s)` : "—")));
-
-  const evo = h("div", { class: "card span-12 static" },
-    h("div", { class: "card-head" },
-      h("div", {}, h("h2", {}, "Sorel Capital contre le S&P 500"), h("div", { class: "sub" }, "Variation depuis le début de la saison, en %")),
-      h("div", { class: "legend" }, h("span", {}, h("i", { style: { background: "#f1f3f8" } }), "Sorel Capital (4 stratégies)"), h("span", {}, h("i", { class: "dash" }), "S&P 500, référence"))),
-    seriesChart([{ label: "Sorel Capital", data: H.series, cap: H.capital, color: "#f1f3f8", fill: true }, { label: "S&P 500", data: bench.series, cap: bench.capital, color: "#9c9c9c", dash: true }]));
-
-  const recent = DATA.journal.filter((j) => j.kind !== "execution").slice(0, 6);
-  const dec = h("div", { class: "card span-6" },
-    h("div", { class: "card-head" }, h("div", {}, h("h2", {}, "Dernières décisions"), h("div", { class: "sub" }, "Pourquoi chaque stratégie agit")), h("a", { class: "linkbtn", href: "#/journal" }, "Journal")),
-    recent.length ? timeline(recent) : h("div", { class: "empty" }, "Aucune décision pour l'instant."));
-  const trades = DATA.trades.filter((t) => t.side !== "DIVIDENDE").slice(0, 6);
-  const ord = h("div", { class: "card span-6" },
-    h("div", { class: "card-head" }, h("div", {}, h("h2", {}, "Derniers ordres"), h("div", { class: "sub" }, "Exécutés aux prix réels du marché")), h("a", { class: "linkbtn", href: "#/ordres" }, "Tous")),
-    trades.length ? tradesTable(trades, true) : pendingList());
-
-  return [banner(), h("div", { class: "grid" }, capital, player, board, minis, offensiveCard(), italyCard(), evo, dec, ord)];
+function orderLines(x) {
+  const list = (x.pending && x.pending.orders) || [];
+  return h("div", { class: "orders" }, list.map((o) => {
+    const m = DATA.labels[o.asset];
+    return h("div", { class: "order" }, h("span", { class: `side ${o.side}` }, o.side.toLowerCase()),
+      h("div", {}, h("b", {}, m.short), h("small", {}, m.product), h("small", { class: "isin" }, m.isin || "section Crypto de l'application")), h("b", { class: "num" }, eur(o.amount)));
+  }));
 }
-
-function pendingList() {
-  const p = DATA.strategies.filter((x) => x.pending && Object.keys(x.pending.targets || {}).length);
-  if (!p.length) return h("div", { class: "empty" }, "Aucun ordre pour l'instant.");
-  return h("div", { class: "timeline" }, p.map((x) => h("div", { class: "ev" },
-    h("time", {}, "prochaine ouverture"), h("span", { class: "pt", style: { background: x.color } }),
-    h("div", {}, h("b", {}, x.name), h("p", {}, "Ordre prêt : " + Object.entries(x.pending.targets).map(([k, v]) => `${k} ${Math.round(v * 100)} %`).join(", "))))));
+function watch(keys) {
+  return keys.filter((k) => DATA.trends[k]).map((k) => {
+    const t = DATA.trends[k], near = Math.max(4, 100 - Math.min(100, Math.abs(t.distance_pct) * 8));
+    return h("div", { class: "watch" }, h("div", { class: "watch-top" }, h("b", {}, t.short), chip(t.on ? "Tendance bonne" : "En attente", t.on ? "up" : "warn")),
+      h("div", { class: "meter", role: "img", "aria-label": `${Math.abs(t.distance_pct)} % avant le signal` }, h("i", { style: { width: `${near}%`, background: t.on ? "var(--up)" : "var(--warn)" } })),
+      h("small", {}, t.on ? `Sortie si ça baisse encore de ${num(Math.abs(t.distance_pct), 1)} %` : `Entrée si ça monte encore de ${num(Math.abs(t.distance_pct), 1)} %`));
+  });
 }
-
-function leaderboard(comps, bench) {
-  const rows = [...comps, bench];
-  const maxAbs = Math.max(1, ...rows.map((r) => Math.abs(r.pnl_pct || 0)));
+function leaderboard() {
+  const rows = [...ranked(), bench()], max = Math.max(0.5, ...rows.map((r) => Math.abs(r.net_pct || 0)));
   return h("div", { class: "board" }, rows.map((r) => {
-    const v = r.pnl_pct || 0, w = (Math.abs(v) / maxAbs) * 50;
-    return h("a", { class: "row" + (r.benchmark ? " ref" : ""), href: `#/strategie/${r.id}` },
-      h("span", { class: "rank" }, r.benchmark ? "—" : r.rank), mono(r.id),
-      h("span", { class: "name" }, r.name),
-      h("div", { class: "bar", role: "img", "aria-label": `${r.name} ${pct(v)}` }, h("span", { class: "zero" }),
-        h("i", { style: { left: v >= 0 ? "50%" : `${50 - w}%`, width: `${Math.max(w, 0.6)}%`, background: r.color, boxShadow: `0 0 12px ${r.color}55` } })),
+    const v = r.net_pct || 0, w = (Math.abs(v) / max) * 50;
+    return h("a", { class: "row" + (r.benchmark ? " ref" : ""), href: `#/strategie/${r.id}` }, h("span", { class: "rank" }, r.benchmark ? "—" : r.rank), mono(r), h("span", { class: "name" }, r.name),
+      h("div", { class: "bar", role: "img", "aria-label": `${r.name} ${pct(v)}` }, h("span", { class: "zero" }), h("i", { style: { left: v >= 0 ? "50%" : `${50 - w}%`, width: `${Math.max(w, 0.6)}%`, background: r.color } })),
       h("span", { class: `val num ${tone(v)}` }, pct(v)));
   }));
 }
-
-function seriesChart(list) {
-  const labels = [...new Set(list.flatMap((x) => x.data.map((p) => p.d)))].sort();
-  const box = h("div", { class: "chart-box" });
-  if (labels.length < 2 || (list[0].data || []).length < 2) {
-    box.append(h("div", { class: "empty", style: { paddingTop: "110px" } }, "La courbe apparaîtra après les premiers jours de la saison."));
-    return box;
-  }
-  const canvas = h("canvas", { role: "img", "aria-label": "Évolution en % depuis le début de la saison" });
-  box.append(canvas);
-  const ds = list.map((x) => {
-    const m = Object.fromEntries(x.data.map((p) => [p.d, (p.v / x.cap - 1) * 100]));
-    let last = null;
-    return { label: x.label, data: labels.map((d) => (d in m ? (last = m[d]) : last)), borderColor: x.color, borderDash: x.dash ? [6, 5] : undefined,
-      backgroundColor: x.fill ? "rgba(241,243,248,.06)" : "transparent", fill: !!x.fill };
-  });
-  requestAnimationFrame(() => lineChart(canvas, ds, { labels: labels.map(dFr) }));
-  const tbl = h("details", { style: { marginTop: "10px" } }, h("summary", { class: "faint", style: { cursor: "pointer", fontSize: "12px" } }, "Voir le tableau"),
-    h("div", { class: "table-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Date"), list.map((x) => h("th", { class: "r" }, x.label)))),
-      h("tbody", {}, labels.slice().reverse().map((d, i) => h("tr", {}, h("td", {}, dFr(d)), ds.map((x) => h("td", { class: "r num" }, pct(x.data[labels.length - 1 - i])))))))));
-  return h("div", {}, box, tbl);
-}
-
 function timeline(items) {
-  return h("div", { class: "timeline" }, items.map((j) => h("div", { class: `ev ${j.kind}` },
-    h("time", {}, timeFr(j.ts)), h("span", { class: "pt", style: { background: color(j.strategy) } }),
+  return h("div", { class: "timeline" }, items.map((j) => h("div", { class: `ev ${j.kind}` }, h("time", {}, timeFr(j.ts)), h("span", { class: "pt", style: { background: (strat(j.strategy) || {}).color || "#9c9c9c" } }),
     h("div", {}, h("b", {}, j.strategy_name), h("span", { class: "kind" }, KIND[j.kind] || j.kind), h("p", {}, j.text)))));
 }
-
-function tradesTable(list, compact = false) {
-  return h("div", { class: "table-wrap" }, h("table", {},
-    h("thead", {}, h("tr", {}, h("th", {}, "Date"), h("th", {}, "Stratégie"), h("th", {}, "Sens"), h("th", {}, "Actif"),
-      compact ? null : h("th", { class: "r" }, "Quantité"), h("th", { class: "r" }, "Prix"), h("th", { class: "r" }, "Montant"),
-      compact ? null : h("th", { class: "r" }, "Frais"), h("th", { class: "r" }, "Résultat"), compact ? null : h("th", {}, "Prix utilisé"))),
-    h("tbody", {}, list.map((t) => h("tr", {},
-      h("td", {}, dFr(t.date)), h("td", {}, h("span", { style: { color: color(t.strategy) } }, "● "), t.strategy_name),
-      h("td", {}, h("span", { class: `side ${t.side}` }, t.side.toLowerCase())), h("td", {}, h("b", {}, t.symbol)),
-      compact ? null : h("td", { class: "r num" }, nf(4).format(t.qty)), h("td", { class: "r num" }, money(t.price, 2)),
-      h("td", { class: "r num" }, money(t.notional, 2)), compact ? null : h("td", { class: "r num faint" }, money(t.fee, 2)),
-      h("td", { class: `r num ${tone(t.result)}` }, t.result === null || t.result === undefined ? "—" : smoney(t.result)),
-      compact ? null : h("td", { class: "wrap" }, t.source))))));
+function tradesTable(list) {
+  return h("div", { class: "table-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, ["Date", "Stratégie", "Sens", "Actif", "ISIN"].map((t) => h("th", {}, t)), ["Montant", "Prix", "Résultat", "Impôt"].map((t) => h("th", { class: "r" }, t)), h("th", {}, "Prix utilisé"))),
+    h("tbody", {}, list.map((t) => h("tr", {}, h("td", {}, dFr(t.date)), h("td", {}, h("span", { style: { color: (strat(t.strategy) || {}).color } }, "● "), t.strategy_name), h("td", {}, h("span", { class: `side ${t.side}` }, t.side.toLowerCase())),
+      h("td", {}, h("b", {}, t.short)), h("td", { class: "faint" }, t.isin || "—"), h("td", { class: "r num" }, eur(t.amount, 2)), h("td", { class: "r num" }, t.price ? eur(t.price, 2) : "—"),
+      h("td", { class: `r num ${tone(t.result)}` }, nil(t.result) ? "—" : seur(t.result)), h("td", { class: "r num" }, t.tax ? eur(t.tax, 2) : "—"), h("td", { class: "wrap" }, t.source))))));
 }
 
-function strategyCards(comps, bench) {
-  return [...comps, bench].map((x) => {
-    const ref = bench.data.map((p) => p.v / bench.cap * x.capital);
-    return h("div", { class: "card strat-card" },
-      h("div", { class: "strat-top" }, mono(x.id), h("div", { class: "who" }, h("b", {}, x.name), h("small", {}, x.benchmark ? "Référence" : `${x.positions.length} position(s)`)),
-        h("span", { class: `chip ${x.benchmark ? "" : x.rank === 1 ? "up" : "blue"}` }, x.benchmark ? "Référence" : ordinal(x.rank))),
-      ring((x.exposure_pct || 0) / 100, x.color, 110, "investi"),
-      h("div", { style: { textAlign: "center" } }, h("div", { class: "big num" }, x.benchmark ? pct(x.pnl_pct) : money(x.equity)),
-        h("div", { style: { marginTop: "6px" } }, x.benchmark ? h("span", { class: "faint", style: { fontSize: "12px" } }, x.name) : chipPct(x.pnl_pct))),
-      h("div", { class: "pills" },
-        h("div", { class: "pill" }, h("small", {}, "Résultat"), h("b", { class: `num ${tone(x.pnl)}` }, smoney(x.pnl, 0))),
-        h("div", { class: "pill" }, h("small", {}, "Pire baisse"), h("b", { class: "num" }, plain(x.max_dd_pct, 1))),
-        h("div", { class: "pill" }, h("small", {}, "Ordres"), h("b", { class: "num" }, x.orders))),
-      spark((x.benchmark ? x.data : x.series).map((p) => p.v), x.color, 220, 54, x.benchmark ? null : ref),
-      h("div", { class: "pitch" }, x.pitch),
-      x.last_decision && !x.benchmark ? h("div", { class: "faint", style: { fontSize: "12px", lineHeight: 1.45 } }, "Dernière décision : " + x.last_decision.text) : null,
-      h("a", { class: "cta", href: `#/strategie/${x.id}` }, "Voir le détail"));
-  });
+function tradeCards(list, withName = true) {   // version téléphone du registre des ordres
+  return h("div", { class: "orders" }, list.map((t) => h("div", { class: "order" }, h("span", { class: `side ${t.side}` }, t.side.toLowerCase()),
+    h("div", {}, h("b", {}, t.short), h("small", {}, `${withName ? t.strategy_name + " · " : ""}${dFr(t.date)}${t.price ? ` · à ${eur(t.price, 2)}` : ""}`)),
+    h("div", { class: "r" }, h("b", { class: "num" }, eur(t.amount)), nil(t.result) ? null : h("small", { class: `num ${tone(t.result)}` }, `${seur(t.result)}${t.tax ? `, impôt ${eur(t.tax, 2)}` : ""}`)))));
 }
 
+/* ---------------------------------------------------------------- vues */
+function viewOverview() {
+  const f = flagship(), b = bench(), S = DATA.season;
+  const hero = h("div", { class: "card span-5" },
+    h("div", { class: "card-head" }, h("div", {}, h("h2", {}, f.name), h("div", { class: "sub" }, `Portefeuille principal · ${eur(f.capital)} fictifs, marché réel`)), go(`#/strategie/${f.id}`, "Détail")),
+    h("div", { class: "gauge-wrap" }, gauge((S.progress_pct || 0) / 100), h("div", { class: "gauge-center" }, h("div", { class: "label" }, soon() ? `Départ le ${dShort(S.start)}` : `Jour ${S.day} sur ${S.days_total}`),
+      h("div", { class: "huge num" }, eur(f.equity)), h("div", { style: { marginTop: "8px" } }, chipPct(f.pnl_pct)))),
+    h("div", { class: "gauge-ends" }, h("span", {}, dShort(S.start)), h("span", {}, dShort(S.end))),
+    h("div", { class: "tiles" }, h("div", { class: "tile primary" }, h("b", { class: "num" }, pct(f.net_pct)), h("span", {}, "net d'impôts si vendu")),
+      h("div", { class: "tile" }, h("b", { class: "num" }, pct(b.pnl_pct)), h("span", {}, "S&P 500 gardé")), h("div", { class: "tile" }, h("b", { class: "num" }, f.orders), h("span", {}, "ordres passés"))));
+  const ready = f.pending && f.pending.orders.length;
+  const todo = card("span-7", ready ? `Ordres prêts pour le ${dShort(f.pending.eligible)}` : "Ce soir : rien à faire", ready ? `Ce que ${f.name} va acheter ou vendre à 9 h, à l'ouverture` : `${f.name} garde ses lignes. Un message Telegram part dès que ça change.`, null,
+    ready ? orderLines(f) : null, h("div", { class: "watch-title" }, "Les signaux surveillés chaque soir"), h("div", { class: "watches" }, watch(["sp500", "nasdaq", "bitcoin"])));
+  const board = card("span-7", "Classement", "Gain net : frais payés et impôt italien déduit, comme si tout était vendu", go("#/classement", "Tout voir"), leaderboard());
+  const A = DATA.assets.filter((a) => !a.id.endsWith("x2")), pick = [...A.slice(0, 4), ...A.slice(-3)];
+  const assets = card("span-5", "Actifs du moment", "Les plus forts, puis les plus faibles", go("#/actifs", "Tous"), h("div", { class: "mini-assets" }, pick.map((a) => h("a", { href: "#/actifs", class: "ma" }, h("b", {}, a.short), lights(a), chip(a.label, a.tone)))));
+  const evo = card("span-12 static", `${f.name} contre le S&P 500 gardé`, "Variation depuis le départ, en %", legend(["#3dd6c6", f.name], [null, "S&P 500 gardé"]),
+    seriesChart([{ label: f.name, data: f.series, cap: f.capital, color: "#3dd6c6", fill: true }, { label: "S&P 500 gardé", data: b.series, cap: b.capital, color: "#9c9c9c", dash: true }]));
+  const dec = card("span-6", "Dernières décisions", "Pourquoi chaque stratégie agit", go("#/journal", "Journal"), DATA.journal.length ? timeline(DATA.journal.filter((j) => j.kind !== "execution").slice(0, 4)) : h("div", { class: "empty" }, "Aucune décision pour l'instant."));
+  const tr = DATA.trades.filter((t) => t.side !== "TIMBRE").slice(0, 6);
+  const ord = card("span-6", "Derniers ordres", "Exécutés aux prix réels de Xetra", go("#/ordres", "Tous"), tr.length ? tradeCards(tr) : h("div", { class: "empty" }, `Premiers ordres le ${dShort(S.start)} à 9 h.`));
+  return [banner(), h("div", { class: "grid" }, hero, todo, board, assets, evo, dec, ord)];
+}
+
+function verdictChip(x) { const v = x.verdict || {}; return chip(v.label, v.tone); }
 function viewLeaderboard() {
-  const cards = strategyCards(divComps("saison1"), benchFor("saison1"));
-  return [h("div", { class: "section-title" }, h("h1", {}, "Classement de la Saison 1"), h("span", { class: "faint" }, "Trait pointillé : le S&P 500 sur la même période")),
-    banner(), h("div", { class: "assets", style: { gridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))", gap: "16px" } }, cards)];
+  const b = bench(), ref = b.series.map((p) => p.v);
+  const cards = [...ranked(), b].map((x) => h("div", { class: "card strat-card" },
+    h("div", { class: "strat-top" }, mono(x), h("div", { class: "who" }, h("b", {}, x.name), h("small", {}, `Risque ${x.risk}`)), x.benchmark ? null : chip(`${x.rank}${x.rank === 1 ? "er" : "e"}`, x.rank === 1 ? "up" : "blue")),
+    h("div", { class: "strat-num" }, h("div", {}, h("div", { class: "big num" }, eur(x.equity)), h("div", { style: { marginTop: "6px" } }, chipPct(x.pnl_pct))), verdictChip(x)),
+    h("div", { class: "pills" }, h("div", { class: "pill" }, h("small", {}, "Net d'impôts"), h("b", { class: `num ${tone(x.net_pct)}` }, pct(x.net_pct))), h("div", { class: "pill" }, h("small", {}, "Pire baisse"), h("b", { class: "num" }, pct(x.max_dd_pct, 1))), h("div", { class: "pill" }, h("small", {}, "Ordres"), h("b", { class: "num" }, x.orders))),
+    spark(x.series.map((p) => p.v), x.color, 220, 54, x.benchmark ? null : ref), h("div", { class: "pitch" }, x.pitch), h("a", { class: "cta", href: `#/strategie/${x.id}` }, "Voir le détail")));
+  return [h("div", { class: "section-title" }, h("h1", {}, "Classement"), h("span", { class: "faint" }, "Trié par gain net. Pointillés : le S&P 500 gardé")), banner(), h("div", { class: "assets wide" }, cards)];
 }
 
+function rangeBar(z, cur) {
+  const lo = Math.min(z[0], cur, -1) * 1.25, hi = Math.max(z[1], cur, 1) * 1.25, X = (v) => `${((v - lo) / (hi - lo)) * 100}%`;
+  return h("div", { class: "range" }, h("div", { class: "track" }), h("div", { class: "band", style: { left: X(z[0]), width: `calc(${X(z[1])} - ${X(z[0])})` } }), h("div", { class: "mark", style: { left: X(cur) } }),
+    h("span", { class: "lbl", style: { left: X(z[0]) } }, pct(z[0], 1)), h("span", { class: "lbl", style: { left: X(z[1]) } }, pct(z[1], 1)));
+}
+function yearsTable(x) {
+  const H = x.history, B = bench().history;
+  if (!H || !H.yearly || !B) return null;
+  const rows = Object.entries(H.yearly).reverse().map(([y, v]) => h("tr", {}, h("td", {}, y), h("td", { class: `r num ${tone(v)}` }, pct(v, 1)), x.benchmark ? null : h("td", { class: `r num ${tone(B.yearly[y])}` }, pct(B.yearly[y], 1))));
+  return h("details", {}, h("summary", { class: "faint" }, "Année par année, frais et impôts des ventes déduits"), h("div", { class: "table-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Année"), h("th", { class: "r" }, x.name), x.benchmark ? null : h("th", { class: "r" }, "S&P 500 gardé"))), h("tbody", {}, rows))));
+}
 function viewStrategy(id) {
   const x = strat(id);
   if (!x) return h("div", { class: "empty" }, "Stratégie inconnue.");
-  const bench = benchFor(x.division || "saison1");
-  const bt = x.backtest;
-  const expect = h("div", { class: "card span-5" }, h("h2", {}, "Ce qu'on peut attendre sur 2 mois"),
-    bt ? [
-      h("div", { class: "sub" }, `Backtest ${DATA.backtest_period || "2019-2026"} avec exactement les mêmes règles et les mêmes frais`),
-      rangeBar(bt.two_months, x.pnl_pct),
-      h("p", { class: "note" }, `8 fois sur 10, ce type de stratégie a fini entre ${pct(bt.two_months.p10_pct, 1)} et ${pct(bt.two_months.p90_pct, 1)} sur 2 mois (médiane ${pct(bt.two_months.median_pct, 1)}, positif ${Math.round(bt.two_months.positive_share_pct)} % du temps). Sur l'ensemble : ${pct(bt.cagr_pct, 1)} par an, pire chute ${plain(bt.max_dd_pct, 1)}. Le trait blanc, c'est la saison en cours.`)]
-      : h("p", { class: "note" }, x.kind === "ai"
-        ? "Pas de backtest pour le gérant IA : un LLM connaît déjà la suite de l'histoire, le rejouer sur le passé serait tricher. Sa saison en direct est le seul vrai test."
-        : "Backtest non disponible."));
-  const kv = h("div", { class: "card span-7" }, h("h2", { style: { marginBottom: "12px" } }, "Chiffres clés"),
-    h("div", { class: "kv" }, [
-      ["Capital", money(x.equity, 2)], ["Résultat", smoney(x.pnl)], ["Réalisé net", smoney(x.realized_net)], ["Latent", smoney(x.unrealized)],
-      ["Frais payés", money(x.fees, 2)], ["Dividendes", money(x.dividends, 2)], ["Pire baisse", plain(x.max_dd_pct, 2)],
-      ["Volatilité annualisée", x.vol_pct === null ? "après 10 jours" : plain(x.vol_pct, 1)], ["Ratio de Sharpe", x.sharpe === null ? "après 20 jours" : nf(2).format(x.sharpe)],
-      ["Ventes gagnantes", x.win_rate_pct === null ? "aucune vente" : plain(x.win_rate_pct, 0)], ["Investi", plain(x.exposure_pct, 0)], ["Écart au S&P 500", pct(x.vs_benchmark_pct)],
-    ].map(([k, v]) => h("div", {}, h("small", {}, k), h("b", { class: "num" }, v)))));
-  const head = h("div", { class: "card span-12 static" },
-    h("div", { class: "strat-top" }, mono(x.id, "54px"), h("div", { class: "who" }, h("b", { style: { fontSize: "20px" } }, x.name), h("small", {}, x.pitch)),
-      h("div", { style: { textAlign: "right" } }, h("div", { class: "big num" }, money(x.equity)), chipPct(x.pnl_pct))));
-  const chart = h("div", { class: "card span-12 static" }, h("div", { class: "card-head" }, h("h2", {}, "Évolution en %"),
-    h("div", { class: "legend" }, h("span", {}, h("i", { style: { background: x.color } }), x.name), x.benchmark ? null : h("span", {}, h("i", { class: "dash" }), "S&P 500"))),
-    seriesChart(x.benchmark ? [{ label: x.name, data: x.series, cap: x.capital, color: x.color }] :
-      [{ label: x.name, data: x.series, cap: x.capital, color: x.color }, { label: "S&P 500", data: bench.data, cap: bench.cap, color: "#9c9c9c", dash: true }]));
-  const pos = h("div", { class: "card span-12" }, h("h2", { style: { marginBottom: "10px" } }, "Positions"),
-    x.positions.length ? positionsTable(x.positions.map((p) => ({ ...p, strategy: x.id, strategy_name: x.name })), false)
-      : h("div", { class: "empty" }, x.exposure_pct ? "" : "100 % en liquidités."));
-  const pend = x.pending && Object.keys(x.pending.targets || {}).length ? h("div", { class: "banner" }, icon("clock"),
-    h("span", {}, "Ordre prêt pour la prochaine ouverture : " + Object.entries(x.pending.targets).map(([k, v]) => `${k} ${Math.round(v * 100)} %`).join(", "))) : null;
-  const decs = DATA.journal.filter((j) => j.strategy === id);
-  const jr = h("div", { class: "card span-6" }, h("h2", { style: { marginBottom: "8px" } }, "Décisions"), decs.length ? timeline(decs.slice(0, 12)) : h("div", { class: "empty" }, "Aucune décision."));
-  const tr = DATA.trades.filter((t) => t.strategy === id);
-  const tt = h("div", { class: "card span-6" }, h("h2", { style: { marginBottom: "8px" } }, "Ordres"), tr.length ? tradesTable(tr.slice(0, 20), true) : h("div", { class: "empty" }, "Aucun ordre exécuté."));
-  const back = (x.division || "saison1") === "offensive" ? ["#/offensive", "← Division offensive"] : ["#/classement", "← Classement"];
-  return [h("div", { class: "section-title" }, h("a", { class: "linkbtn", href: back[0] }, back[1])), pend, h("div", { class: "grid" }, head, kv, expect, chart, pos, italyStrategyCard(x), jr, tt)];
+  const b = bench(), v = x.verdict || { checks: [] }, H = x.history;
+  const head = h("div", { class: "card span-12 static" }, h("div", { class: "strat-top" }, mono(x, "54px"), h("div", { class: "who" }, h("b", { style: { fontSize: "20px" } }, x.name), h("small", {}, `Risque ${x.risk}`)),
+    h("div", { style: { textAlign: "right" } }, h("div", { class: "big num" }, eur(x.equity)), chipPct(x.pnl_pct))), h("p", { class: "note", style: { fontSize: "13px" } }, x.pitch));
+  const ver = v.checks.length ? card("span-7", v.final ? "Verdict final" : "Verdict en construction", v.final ? "Règles fixées avant le départ" : `Verdict définitif le ${dShort(DATA.season.end)}, avec des règles fixées avant le départ`, verdictChip(x),
+    h("div", { class: "checks" }, v.checks.map((c) => h("div", { class: "check" }, h("span", { class: `tick ${c.ok === null ? "" : c.ok ? "ok" : c.mid ? "mid" : "ko"}`, "aria-label": c.ok === null ? "sans avis" : c.ok ? "réussi" : c.mid ? "partiel" : "raté" }, c.ok === null ? "?" : c.ok ? "✓" : c.mid ? "~" : "✕"), h("div", {}, h("b", {}, c.title), h("p", {}, c.text)))))) : null;
+  const nums = card(v.checks.length ? "span-5" : "span-12", "Chiffres clés", "En euros, à la dernière clôture", null, kv([["Net si tout est vendu", `${eur(x.net, 2)} (${pct(x.net_pct)})`, tone(x.net_pct)], ["Face au S&P 500 gardé", x.benchmark ? "—" : pct(x.vs_bench), tone(x.vs_bench)], ["Investi", plain(x.invested_pct, 0)],
+    ["Sur le compte rémunéré", eur(x.waiting)], ["Frais payés", eur(x.fees, 2)], ["Impôts retenus", eur(x.taxes, 2)], ["Impôt si tout est vendu", eur(x.latent_tax, 2)], ["Pire baisse", pct(x.max_dd_pct, 1)]]));
+  const pend = x.pending && x.pending.orders.length ? card("span-12", `Ordres prêts pour le ${dShort(x.pending.eligible)}`, "Montants calculés avec les dernières clôtures", null, orderLines(x)) : null;
+  const pos = card("span-7", "Ce qu'elle détient", null, go(`#/simulateur/${x.id}`, "Avec mon montant"), x.positions.length ? h("div", { class: "orders" }, x.positions.map((p) => h("div", { class: "order" }, h("b", { class: "num wt" }, plain(p.weight_pct, 0)),
+    h("div", {}, h("b", {}, p.short), h("small", {}, p.product), h("small", { class: "isin" }, p.isin || "section Crypto de l'application")), h("div", { class: "r" }, h("b", { class: "num" }, eur(p.value)), h("small", { class: `num ${tone(p.pnl)}` }, `${seur(p.pnl)} (${pct(p.pnl_pct)})`))))) : null,
+    h("div", { class: "order" }, h("b", { class: "num wt" }, plain(x.equity ? (x.waiting / x.equity) * 100 : 0, 0)), h("div", {}, h("b", {}, "Compte rémunéré"), h("small", {}, "Argent en attente, aucun ordre à passer")), h("b", { class: "num" }, eur(x.waiting))));
+  const sig = x.watch.length ? card("span-5", "Ce qui la fera bouger", "Moyenne des 200 dernières séances, avec une marge", null, h("div", { class: "watches one" }, watch(x.watch)))
+    : x.ai ? card("span-5", "Le raisonnement de l'IA", `${x.ai.model || ""} · ${x.ai.news_count || 0} titres de presse lus`, null, note(x.ai.summary), x.ai.main_risk ? note(h("b", {}, "Risque principal : "), x.ai.main_risk) : null) : null;
+  const h2 = H && H.horizon ? H.horizon["42"] : null;
+  const past = H ? card("span-12", "Son passé, rejoué avec les mêmes règles", `Du ${dFr(H.from)}/${H.from.slice(0, 4)} au ${dFr(H.to)}/${H.to.slice(0, 4)}, en euros, frais et impôts italiens déduits`, null,
+    kv([["Gain net par an", pct(H.net_cagr, 1), tone(H.net_cagr)], ["Pire baisse", pct(H.max_dd, 1), "down"], ["Pire année", `${pct(H.worst_year.pct, 1)} (${H.worst_year.year})`], ["Meilleure année", `${pct(H.best_year.pct, 1)} (${H.best_year.year})`], ["12 mois gagnants", `${num(H.months12_positive)} % du temps`], ["Ordres par an", num(H.orders_per_year, 1)], H.since_2018 ? ["Depuis 2018 seulement", `${pct(H.since_2018.net_cagr, 1)} par an`] : null]),
+    h2 && !x.benchmark ? [h("h3", { class: "h3" }, "À quoi s'attendre sur 2 mois"), rangeBar([h2.p10, h2.p90], x.pnl_pct || 0), note(`8 fois sur 10, elle a fini entre ${pct(h2.p10, 1)} et ${pct(h2.p90, 1)} ; gagnante ${h2.positive} % du temps ; pire cas ${pct(h2.worst, 1)}. Trait blanc : la saison en cours. Le passé ne garantit pas la suite.`)] : null, yearsTable(x)) : null;
+  const chart = card("span-12 static", "Évolution en %", null, x.benchmark ? null : legend([x.color, x.name], [null, "S&P 500 gardé"]), seriesChart(x.benchmark ? [{ label: x.name, data: x.series, cap: x.capital, color: x.color }] : [{ label: x.name, data: x.series, cap: x.capital, color: x.color }, { label: "S&P 500 gardé", data: b.series, cap: b.capital, color: "#9c9c9c", dash: true }]));
+  const js = DATA.journal.filter((j) => j.strategy === id).slice(0, 10), ts = DATA.trades.filter((t) => t.strategy === id).slice(0, 20);
+  return [h("div", { class: "section-title" }, go("#/classement", "← Classement")), h("div", { class: "grid" }, head, ver, nums, pend, pos, sig, chart, past, x.flagship ? goldCard() : null,
+    card("span-12", "Décisions", null, null, js.length ? timeline(js) : h("div", { class: "empty" }, "Aucune décision.")), ts.length ? card("span-12", "Ordres", null, null, tradeCards(ts, false)) : null)];
+}
+function goldCard() {
+  return card("span-12", "Pourquoi garder de l'or, même quand il baisse ?", null, null, note("Parce qu'il ne bouge pas comme les actions. Sur vingt ans, garder l'or en permanence a amorti les krachs, alors que l'acheter et le vendre au fil des tendances a fait perdre du gain et payé plus d'impôts. Il ne protège pas à coup sûr : si l'or ne rapportait plus rien, le gain passé du portefeuille serait tombé d'environ 10,5 % à 7 % par an."));
 }
 
-function rangeBar(tm, cur) {
-  const lo = Math.min(tm.p10_pct, cur ?? 0, -1) * 1.25, hi = Math.max(tm.p90_pct, cur ?? 0, 1) * 1.25;
-  const X = (v) => `${((v - lo) / (hi - lo)) * 100}%`;
-  return h("div", { class: "range" }, h("div", { class: "track" }),
-    h("div", { class: "band", style: { left: X(tm.p10_pct), width: `calc(${X(tm.p90_pct)} - ${X(tm.p10_pct)})` } }),
-    h("div", { class: "mark", style: { left: X(cur ?? 0) }, title: "Saison en cours" }),
-    h("span", { class: "lbl", style: { left: X(tm.p10_pct) } }, pct(tm.p10_pct, 1)), h("span", { class: "lbl", style: { left: X(tm.p90_pct) } }, pct(tm.p90_pct, 1)));
+function lights(a) { return h("span", { class: "lights" }, a.lights.map((l) => h("i", { class: l.ok === null ? "" : l.ok ? "ok" : "ko", title: `${l.title} : ${pct(l.value, 1)}` }))); }
+function viewAssets() {
+  const list = DATA.assets.filter((a) => matches(a.short, a.long, a.product, a.isin));
+  const cards = list.map((a) => h("div", { class: "card asset" }, h("div", { class: "card-head" }, h("div", {}, h("h2", {}, a.short), h("div", { class: "sub" }, a.long)), chip(a.label, a.tone)),
+    h("div", { class: "lamps" }, a.lights.map((l) => h("div", { class: "lamp" }, h("i", { class: l.ok === null ? "" : l.ok ? "ok" : "ko" }), h("small", {}, l.title), h("b", { class: `num ${tone(l.value)}` }, pct(l.value, 1))))),
+    a.spark && a.spark.length > 2 ? spark(a.spark, a.tone === "down" ? "#f87171" : a.tone === "warn" ? "#fbbf24" : "#34d399", 220, 44) : null,
+    nil(a.season_1000) ? null : h("div", { class: "season" }, h("small", {}, `1 000 € placés le ${dShort(DATA.season.start)}`), h("b", { class: `num ${tone(a.season_1000 - 1000)}` }, `${eur(a.season_1000, 2)} net`)),
+    h("dl", { class: "buy" }, h("dt", {}, "Produit"), h("dd", {}, a.product), h("dt", {}, "ISIN"), h("dd", { class: "isin" }, a.isin || "acheté en direct, sans ISIN"), h("dt", {}, "Prix"), h("dd", {}, a.price ? `${eur(a.price, a.price > 1000 ? 0 : 2)} · 12 mois en euros ${pct(a.year_eur_pct, 1)}` : "—"),
+      a.history ? [h("dt", {}, `Depuis ${a.history.from.slice(0, 4)}`), h("dd", {}, `${pct(a.history.net_cagr, 1)} par an net, pire baisse ${pct(a.history.max_dd, 0)}`)] : null, h("dt", {}, "Impôt"), h("dd", {}, a.tax_label))));
+  return [h("div", { class: "section-title" }, h("h1", {}, "Actifs"), h("span", { class: "faint" }, "Tout est au catalogue italien de Trade Republic")),
+    h("div", { class: "card static", style: { marginBottom: "16px" } }, note(h("b", {}, "Trois feux par actif. "), "Tendance : au-dessus de sa moyenne des 200 dernières séances. 12 mois : fait mieux que le compte rémunéré. 3 mois : en hausse. Les feux sont lus sur l'indice en dollars, sans levier, pour ne pas confondre la force de l'actif avec celle du dollar."),
+      note("Un actif fort aujourd'hui peut faiblir demain : ces feux décrivent le présent, ils ne prédisent pas la suite.")),
+    h("div", { class: "assets wide" }, cards)];
 }
 
-function positionsTable(list, withStrategy = true) {
-  return h("div", { class: "table-wrap" }, h("table", {},
-    h("thead", {}, h("tr", {}, withStrategy ? h("th", {}, "Stratégie") : null, h("th", {}, "Actif"), h("th", { class: "r" }, "Quantité"),
-      h("th", { class: "r" }, "Prix d'achat moyen"), h("th", { class: "r" }, "Prix actuel"), h("th", { class: "r" }, "Valeur"), h("th", { class: "r" }, "Poids"),
-      h("th", { class: "r" }, "Latent"), h("th", {}, "Depuis"))),
-    h("tbody", {}, list.map((p) => h("tr", {},
-      withStrategy ? h("td", {}, h("span", { style: { color: color(p.strategy) } }, "● "), p.strategy_name) : null,
-      h("td", {}, h("b", {}, p.symbol), h("span", { class: "faint" }, "  " + p.name)), h("td", { class: "r num" }, nf(4).format(p.qty)),
-      h("td", { class: "r num" }, money(p.avg_cost, 2)), h("td", { class: "r num" }, money(p.price, 2)), h("td", { class: "r num" }, money(p.value, 2)),
-      h("td", { class: "r num" }, plain(p.weight_pct, 1)), h("td", { class: `r num ${tone(p.pnl)}` }, `${smoney(p.pnl)} (${pct(p.pnl_pct)})`),
-      h("td", {}, dShort(p.opened)))))));
+function viewSimulator(id) {
+  if (id && strat(id)) ui.sim = id;
+  const x = strat(ui.sim || DATA.flagship), out = h("div", {});
+  const draw = () => {
+    const amount = Math.max(0, Number(ui.amount) || 0), model = x.model || [], fees = model.filter((m) => m.asset !== "cash").length * DATA.settings.fee;
+    const rows = model.map((m) => {
+      const L = DATA.labels[m.asset], value = amount * m.w, cash = m.asset === "cash";
+      return h("div", { class: "order" }, h("b", { class: "num wt" }, plain(m.w * 100, 0)), h("div", {}, h("b", {}, L.short), h("small", {}, cash ? "Reste sur le compte, aucun ordre" : L.product), cash ? null : h("small", { class: "isin" }, L.isin || "section Crypto de l'application")),
+        h("div", { class: "r" }, h("b", { class: "num" }, eur(value, value < 100 ? 2 : 0)), !cash && value > 0 && value < 25 ? h("small", { class: "down" }, "trop petit") : null));
+    });
+    out.replaceChildren(...[model.length ? h("div", { class: "orders" }, rows) : h("div", { class: "empty" }, "Cette stratégie n'a pas encore pris sa première décision."),
+      model.length ? h("div", { class: "sim-foot" }, kv([["Frais d'entrée", eur(fees, 2)], ["Soit", amount ? plain((fees / amount) * 100, 2) : "—"], ["Ordres par an (passé)", x.history ? num(x.history.orders_per_year, 1) : "inconnu"]]),
+        amount && fees / amount > 0.01 ? note("Avec ce montant, les frais d'entrée dépassent 1 % : ils pèsent lourd au départ.") : null) : null].filter(Boolean));
+  };
+  const input = h("input", { type: "number", inputmode: "decimal", min: "0", step: "50", value: ui.amount, "aria-label": "Montant en euros", oninput: (e) => { ui.amount = e.target.value; draw(); } });
+  draw();
+  return [h("div", { class: "section-title" }, h("h1", {}, "Simulateur"), h("span", { class: "faint" }, "Ce que donne une stratégie avec un autre montant")),
+    h("div", { class: "filters" }, DATA.strategies.map((y) => h("button", { class: y.id === x.id ? "on" : "", onclick: () => { ui.sim = y.id; if (location.hash.split("/")[2]) location.hash = "#/simulateur"; else render(); } }, y.name))),
+    h("div", { class: "grid" }, card("span-7 static", x.name, "Répartition visée aujourd'hui", null, h("label", { class: "amount" }, h("span", {}, "Montant"), input, h("span", {}, "€")), out),
+      card("span-5", "À lire avant", null, null, note("C'est la photo de la stratégie simulée, pas un conseil personnalisé : la décision d'investir, et le montant, restent les tiens."),
+        note(`Conditions simulées : ${eur(DATA.settings.fee)} par ordre, ${num(DATA.settings.slip_etf, 2)} % d'écart de prix (${num(DATA.settings.slip_btc, 1)} % sur le bitcoin). Dans l'application, on cherche le produit par son ISIN.`), x.history ? note(`Dans le passé, sa pire baisse a été de ${pct(x.history.max_dd, 0)} : 1 000 € seraient descendus vers ${eur(1000 * (1 + x.history.max_dd / 100))} avant de remonter.`) : note("Pas d'historique pour cette stratégie : prudence.")))];
 }
 
-function viewPositions() {
-  const all = DATA.strategies.flatMap((x) => x.positions.map((p) => ({ ...p, strategy: x.id, strategy_name: x.name })))
-    .filter((p) => matches(p.symbol, p.name, p.strategy_name));
-  return [h("div", { class: "section-title" }, h("h1", {}, "Positions ouvertes"), h("span", { class: "faint" }, "Valorisées au dernier prix du marché")), banner(),
-    h("div", { class: "card static" }, all.length ? positionsTable(all) : pendingList())];
-}
-
-function filterBar(key, extra) {
-  const opts = [["all", "Toutes"], ...DATA.strategies.map((x) => [x.id, x.name]), ...(extra || [])];
-  return h("div", { class: "filters" }, opts.map(([v, l]) => h("button", { class: ui[key] === v ? "on" : "", onclick: () => { ui[key] = v; render(); } }, l)));
-}
-
+const filterBar = (key) => h("div", { class: "filters" }, [["all", "Toutes"], ...DATA.strategies.map((x) => [x.id, x.name])].map(([v, l]) => h("button", { class: ui[key] === v ? "on" : "", onclick: () => { ui[key] = v; render(); } }, l)));
 function viewTrades() {
-  const list = DATA.trades.filter((t) => (ui.tradeFilter === "all" || t.strategy === ui.tradeFilter) && matches(t.symbol, t.strategy_name, t.side, t.reason));
-  const real = DATA.trades.filter((t) => t.side === "VENTE").reduce((a, t) => a + (t.result || 0), 0);
-  return [h("div", { class: "section-title" }, h("h1", {}, "Ordres"), h("span", { class: "faint" }, `Résultat réalisé net des ventes : ${smoney(real)}`)), banner(),
-    filterBar("tradeFilter"), h("div", { class: "card static" }, list.length ? tradesTable(list) : pendingList())];
+  const list = DATA.trades.filter((t) => (ui.trades === "all" || t.strategy === ui.trades) && matches(t.short, t.strategy_name, t.side, t.isin));
+  return [h("div", { class: "section-title" }, h("h1", {}, "Ordres"), h("span", { class: "faint" }, "Prix réels d'ouverture de Xetra")), banner(), filterBar("trades"), h("div", { class: "card static" }, list.length ? [h("div", { class: "only-wide" }, tradesTable(list)), h("div", { class: "only-phone" }, tradeCards(list))] : h("div", { class: "empty" }, soon() ? `Premiers ordres le ${dShort(DATA.season.start)} à 9 h.` : "Aucun ordre."))];
 }
-
 function viewJournal() {
-  const list = DATA.journal.filter((j) => (ui.journalFilter === "all" || j.strategy === ui.journalFilter) && matches(j.text, j.strategy_name, j.kind));
-  return [h("div", { class: "section-title" }, h("h1", {}, "Journal des décisions"), h("span", { class: "faint" }, "Chaque décision est expliquée et datée")),
-    filterBar("journalFilter"), h("div", { class: "card static" }, list.length ? timeline(list) : h("div", { class: "empty" }, "Rien à afficher."))];
+  const list = DATA.journal.filter((j) => (ui.journal === "all" || j.strategy === ui.journal) && matches(j.text, j.strategy_name, j.kind));
+  return [h("div", { class: "section-title" }, h("h1", {}, "Journal"), h("span", { class: "faint" }, "Chaque décision, expliquée et datée")), filterBar("journal"), h("div", { class: "card static" }, list.length ? timeline(list) : h("div", { class: "empty" }, "Rien à afficher."))];
 }
 
-function viewMarket() {
-  const tiles = DATA.market.filter((m) => matches(m.symbol, m.name)).map((m) => h("div", { class: "card asset" },
-    h("div", { class: "card-head" }, h("div", {}, h("h2", {}, m.symbol), h("div", { class: "sub" }, m.name)),
-      m.above_sma200 === null ? null : h("span", { class: `chip ${m.above_sma200 ? "up" : "down"}` }, m.above_sma200 ? "▲ tendance haussière" : "▼ sous la MM200")),
-    h("div", { class: "px num" }, m.price === null ? "indisponible" : money(m.price, m.price > 1000 ? 0 : 2)),
-    h("div", { class: "chg" }, h("span", { class: tone(m.chg_1d_pct) }, `1 j ${pct(m.chg_1d_pct)}`), h("span", { class: tone(m.chg_1m_pct) }, `1 mois ${pct(m.chg_1m_pct, 1)}`),
-      h("span", { class: tone(m.chg_12m_pct) }, `12 mois ${pct(m.chg_12m_pct, 1)}`)),
-    h("div", { style: { marginTop: "10px" } }, spark(m.spark || [], m.above_sma200 ? "#34d399" : "#f87171", 220, 48)),
-    h("div", { class: "faint", style: { fontSize: "11px", marginTop: "6px" } }, `Moyenne 200 jours : ${m.sma200 ? money(m.sma200, 2) : "—"} · données du ${dFr(m.date)}`)));
-  return [h("div", { class: "section-title" }, h("h1", {}, "Marché"), h("span", { class: "faint" }, "Prix réels Yahoo Finance · rendements dividendes compris")), h("div", { class: "assets" }, tiles)];
+function viewMethod() {
+  const S = DATA.settings, P = DATA.past, tested = DATA.strategies.filter((x) => x.history).sort((a, b) => b.history.net_cagr / -b.history.max_dd - a.history.net_cagr / -a.history.max_dd);
+  const row = (n, y, o, c) => h("tr", { class: c || "" }, h("td", {}, n), h("td", { class: `r num ${tone(y.net_cagr)}` }, pct(y.net_cagr, 1)), h("td", { class: "r num" }, pct(y.max_dd, 0)), h("td", { class: "r num" }, num(o, 1)));
+  return [h("div", { class: "section-title" }, h("h1", {}, "Méthode"), h("span", { class: "faint" }, "Comment les chiffres sont produits")), h("div", { class: "grid" },
+    card("span-6", "Comment ça marche", null, null, h("ol", { class: "steps" },
+      h("li", {}, h("b", {}, "Argent fictif, marché réel. "), `Chaque stratégie reçoit ${eur(S.capital)} fictifs. Les prix sont ceux de Xetra, jour après jour.`),
+      h("li", {}, h("b", {}, "Le soir, elle décide. "), "Après la clôture de Wall Street, elle regarde le marché et choisit de garder, d'acheter ou de vendre."),
+      h("li", {}, h("b", {}, "Le lendemain à 9 h, elle exécute. "), "Au vrai prix d'ouverture, avec les frais. Si un prix manque, rien n'est exécuté : aucun chiffre n'est inventé."),
+      h("li", {}, h("b", {}, "À la fin, on tranche. "), `Le ${dShort(DATA.season.end)}, chaque stratégie reçoit son verdict, selon des règles fixées avant le départ : son passé, et sa saison en direct.`))),
+    card("span-6", "Les conditions simulées", "Celles d'un compte Trade Republic en Italie", null, kv([["Frais", `${eur(S.fee)} par ordre`], ["Écart de prix", `${num(S.slip_etf, 2)} %`], ["Écart sur le bitcoin", `${num(S.slip_btc, 1)} %`], ["Impôt sur les gains d'ETF", `${num(S.tax_etf)} %`], ["Impôt sur le bitcoin", `${num(S.tax_btc)} %`], ["Timbre", "0,2 % par an"]]),
+      note("L'argent en attente suit le rendement réel d'un ETF monétaire en euros (XEON), proche du taux que verse le compte. L'or est un ETC : ses gains peuvent effacer d'anciennes pertes, contrairement aux ETF.")),
+    card("span-12 static", "Ce que montre le passé", P.from ? `De fin ${P.from.slice(0, 4)} à fin ${P.to.slice(0, 4)}, en euros, frais et impôts italiens déduits (bitcoin compté depuis 2018 seulement)` : null, null,
+      h("div", { class: "table-wrap" }, h("table", { class: "tight" }, h("thead", {}, h("tr", {}, h("th", {}, "Stratégie"), h("th", { class: "r" }, "Net par an"), h("th", { class: "r" }, "Pire baisse"), h("th", { class: "r" }, "Ordres par an"))),
+        h("tbody", {}, tested.map((x) => row(h("a", { href: `#/strategie/${x.id}` }, h("span", { style: { color: x.color } }, "● "), x.name), x.history, x.history.orders_per_year)), P.retired.filter((r) => !nil(r.net_cagr)).map((r) => row([r.name, h("span", { class: "faint" }, " (retirée)")], r, r.orders_per_year, "faint"))))),
+      note("La leçon : en Italie, acheter et vendre souvent coûte cher, car chaque gain d'ETF vendu paie 26 % et une perte ne l'efface jamais. Les stratégies gardées bougent peu. ", h("b", {}, "Tendance 8 actifs"), " et ", h("b", {}, "Double momentum"), ", de la première saison, ont été retirées pour cette raison."),
+      note("Ces résultats supposent des règles appliquées sans faute et un passé favorable aux actions américaines et à l'or. Ils ne garantissent rien pour 2027.")),
+    card("span-12", "Pour aller plus loin", null, null, h("div", { class: "filters" }, go("#/ordres", "Tous les ordres"), go("#/journal", "Journal des décisions"), go("#/sante", "Santé du système")), note("Simulation pédagogique, pas un conseil d'investissement. Sorel Capital n'est pas un conseiller financier agréé.")))];
 }
 
 function viewHealth() {
-  const Hh = DATA.health, st = DATA.settings;
-  const runs = Hh.recent_runs || [];
-  return [h("div", { class: "section-title" }, h("h1", {}, "Santé du système"), h("span", { class: `chip ${Hh.ok ? "up" : "warn"}` }, Hh.ok ? "● tout fonctionne" : "● à surveiller")), banner(),
-    h("div", { class: "grid" },
-      h("div", { class: "card span-6" }, h("h2", { style: { marginBottom: "12px" } }, "Exécution"), h("div", { class: "kv" }, [
-        ["Dernière exécution", timeFr(Hh.last_run)], ["Exécutions", Hh.runs_total], ["Programme", Hh.schedule], ["Source des prix", Hh.data_source],
-        ["Rapport Telegram", Hh.telegram ? `${Hh.telegram.status} (${timeFr(Hh.telegram.ts)})` : "—"],
-        ["Cotations européennes", euFreshness(Hh.eu_dates)],
-      ].map(([k, v]) => h("div", {}, h("small", {}, k), h("b", { style: { fontSize: "14px" } }, v))))),
-      h("div", { class: "card span-6" }, h("h2", { style: { marginBottom: "12px" } }, "Fraîcheur des données"),
-        h("div", { class: "kv" }, Object.entries(Hh.data_dates).map(([k, v]) => h("div", {}, h("small", {}, k), h("b", { class: v ? "" : "down", style: { fontSize: "14px" } }, v ? dFr(v) : "absente"))))),
-      h("div", { class: "card span-12" }, h("h2", { style: { marginBottom: "10px" } }, "Comment les chiffres sont produits"),
-        h("p", { class: "note" }, `Chaque stratégie part de ${money(st.capital)} fictifs. Les décisions sont prises sur des séances terminées, puis exécutées à l'ouverture suivante de Wall Street (bitcoin : au prix en direct). Chaque ordre paie ${nf(2).format(st.fee_pct)} % de frais et ${nf(2).format(st.slippage_pct)} % de glissement de prix. Les dividendes réellement versés sont encaissés. Si un prix manque, rien n'est exécuté : aucun chiffre n'est inventé. Tout l'historique (ordres, décisions, capital) est enregistré à chaque exécution et versionné dans GitHub.`),
-        st.repo_url ? h("p", { class: "note" }, h("a", { href: st.repo_url, target: "_blank", rel: "noopener", style: { color: "#9ec0ff" } }, "Voir le code et l'historique complet sur GitHub")) : null),
-      runsCard(runs))];
-}
-
-function euFreshness(dates) {
-  const v = Object.values(dates || {});
-  if (!v.length) return "—";
-  const ok = v.filter(Boolean), last = ok.sort().slice(-1)[0];
-  return `${ok.length}/${v.length} reçues${last ? ` · ${dFr(last)}` : ""}`;
-}
-
-function runsCard(runs) {
-  if (!runs.length) return h("div", { class: "card span-12" }, h("h2", {}, "Dernières exécutions"), h("div", { class: "empty" }, "Aucune exécution."));
-  const head = h("thead", {}, h("tr", {}, h("th", {}, "Quand"), h("th", {}, "État"), h("th", { class: "r" }, "Ordres"), h("th", { class: "r" }, "Durée"), h("th", {}, "Remarques")));
-  const body = h("tbody", {}, runs.map((r) => h("tr", {},
-    h("td", {}, timeFr(r.ts)),
-    h("td", {}, h("span", { class: `chip ${r.ok ? "up" : "warn"}` }, r.ok ? "ok" : "à voir")),
-    h("td", { class: "r num" }, r.orders ?? "—"),
-    h("td", { class: "r num" }, `${r.duration_s ?? "—"} s`),
-    h("td", { class: "wrap" }, (r.errors || []).join(" · ") || r.error || ""))));
-  return h("div", { class: "card span-12" }, h("h2", { style: { marginBottom: "10px" } }, "Dernières exécutions"),
-    h("div", { class: "table-wrap" }, h("table", {}, head, body)));
-}
-
-/* ---------------------------------------------------------------- division offensive */
-function offensiveCard() {
-  const d = division("offensive");
-  if (!d) return null;
-  const comps = divComps("offensive"), ref = benchFor("offensive"), H = d.holding, g = d.guard || {};
-  const soon = d.status === "à venir";
-  return h("div", { class: "card span-6" },
-    h("div", { class: "card-head" },
-      h("div", {}, h("h2", {}, "Division offensive"),
-        h("div", { class: "sub" }, `${soon ? "Départ le" : "Depuis le"} ${dShort(d.start)} · ${money(d.capital)} fictifs`)),
-      h("a", { class: "linkbtn", href: "#/offensive" }, "Voir")),
-    h("div", { style: { display: "flex", alignItems: "baseline", gap: "10px", flexWrap: "wrap", margin: "2px 0 14px" } },
-      h("span", { class: "big num" }, money(H.equity)), chipPct(H.pnl_pct),
-      g.enabled === false ? null : h("span", { class: `chip ${g.active ? "warn" : ""}` }, g.active ? "garde-fou actif" : "garde-fou en veille")),
-    leaderboard(comps, ref),
-    soon ? h("p", { class: "note", style: { marginTop: "12px" } }, "Les premiers ordres partent à l'ouverture de Wall Street le jour du départ.") : null);
-}
-
-function viewOffensive() {
-  const d = division("offensive");
-  if (!d) return h("div", { class: "card static empty" }, "Division offensive indisponible.");
-  const comps = divComps("offensive"), ref = benchFor("offensive"), H = d.holding, g = d.guard || {};
-  const soon = d.status === "à venir";
-  const pend = comps.filter((x) => x.pending && Object.keys(x.pending.targets || {}).length);
-  const ready = pend.map((x) => `${x.name} → ${Object.entries(x.pending.targets).map(([k, v]) => `${k} ${Math.round(v * 100)} %`).join(", ")}`);
-  const top = soon ? h("div", { class: "banner" }, icon("clock"), h("span", {},
-    `Départ le ${dShort(d.start)} à l'ouverture de Wall Street. ` + (ready.length ? "Ordres prêts : " + ready.join(" · ") + "." : "Les ordres seront décidés à la prochaine exécution."))) : null;
-  const intro = h("div", { class: "card span-12 static" },
-    h("div", { class: "card-head" },
-      h("div", {}, h("h2", {}, "Holding offensif"), h("div", { class: "sub" }, d.pitch)),
-      h("div", { style: { textAlign: "right" } }, h("div", { class: "big num" }, money(H.equity)), chipPct(H.pnl_pct))),
-    h("div", { class: "kv" }, [
-      ["Départ", dShort(d.start)], ["Fin", dShort(d.end)], ["Capital fictif", money(d.capital)],
-      ["S&P 500 sur la période", soon ? "—" : pct(ref.pnl_pct)],
-      ["Garde-fou", g.enabled === false ? "désactivé" : g.active ? `actif depuis le ${dFr(g.since)}` : "en veille"],
-      ["Baisse depuis le plus haut", g.dd_pct ? `−${plain(Math.abs(g.dd_pct), 1)}` : plain(0, 1)],
-    ].map(([k, v]) => h("div", {}, h("small", {}, k), h("b", { style: { fontSize: "15px" } }, v)))),
-    h("p", { class: "note", style: { marginTop: "12px" } },
-      (g.enabled === false && g.note ? g.note + " " : `Garde-fou : si le holding offensif perd plus de ${nf(0).format(Math.abs(g.trigger_pct || 25))} % depuis son plus haut, chaque stratégie divise son exposition par deux ; retour à la normale quand la perte repasse sous ${nf(0).format(Math.abs(g.release_pct || 20))} %. `) +
-      "Le levier ne dépasse jamais ×2. Offensif ne veut pas dire tout le temps investi : quand la tendance est baissière, les filtres mettent l'argent à l'abri."));
-  const chart = h("div", { class: "card span-12 static" },
-    h("div", { class: "card-head" },
-      h("div", {}, h("h2", {}, "Holding offensif contre le S&P 500"), h("div", { class: "sub" }, "Variation depuis le départ de la division, en %")),
-      h("div", { class: "legend" }, h("span", {}, h("i", { style: { background: "#ff5c8a" } }), "Holding offensif"), h("span", {}, h("i", { class: "dash" }), "S&P 500"))),
-    seriesChart([{ label: "Holding offensif", data: H.series, cap: H.capital, color: "#ff5c8a", fill: true },
-      { label: "S&P 500", data: ref.data, cap: ref.cap, color: "#9c9c9c", dash: true }]));
-  return [h("div", { class: "section-title" }, h("h1", {}, "Division offensive"), h("span", { class: "faint" }, "Classement séparé, trait pointillé : le S&P 500 sur la même période")),
-    top, h("div", { class: "grid" }, intro),
-    h("div", { class: "assets", style: { gridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))", gap: "16px", marginTop: "16px" } }, strategyCards(comps, ref)),
-    h("div", { class: "grid", style: { marginTop: "16px" } }, chart)];
-}
-
-/* ---------------------------------------------------------------- version Italie */
-function italyCard() {
-  const it = DATA.italia;
-  if (!it || !it.enabled) return null;
-  const hs = it.holdings || {};
-  const rows = ["saison1", "offensive"].filter((k) => hs[k]).map((k) => {
-    const x = hs[k];
-    return h("div", { class: "it-row" },
-      h("div", {}, h("b", {}, x.name), h("small", { class: "faint" }, `depuis le ${dShort(x.start)}`)),
-      h("div", { class: "r" }, h("b", { class: "num" }, eur(x.equity)), h("small", { class: tone(x.pnl_pct) }, `brut ${pct(x.pnl_pct)}`)),
-      h("div", { class: "r" }, h("b", { class: `num ${tone(x.net_pct)}` }, pct(x.net_pct)), h("small", { class: "faint" }, "net d'impôts")));
-  });
-  const A = it.assumptions;
-  return h("div", { class: "card span-6" },
-    h("div", { class: "card-head" },
-      h("div", {}, h("h2", {}, "Version Italie"), h("div", { class: "sub" }, "Mêmes décisions, équivalents achetables depuis l'Italie, en euros")),
-      h("a", { class: "linkbtn", href: "#/italie" }, "Voir")),
-    rows.length ? h("div", { class: "it-rows" }, rows) : h("div", { class: "empty" }, "Premières valeurs après la prochaine exécution."),
-    h("p", { class: "note", style: { marginTop: "12px" } },
-      `Net : ce qu'il resterait si tout était vendu aujourd'hui, après l'impôt italien (${nf(0).format(A.tax_pct)} %, ${nf(1).format(A.gov_pct)} % sur les obligations d'État) et le timbre de ${nf(1).format(A.bollo_pct)} % par an.`));
-}
-
-function itPositionsTable(list) {
-  return h("div", { class: "table-wrap" }, h("table", {},
-    h("thead", {}, h("tr", {}, h("th", {}, "Instrument"), h("th", {}, "Place"), h("th", { class: "r" }, "Quantité"), h("th", { class: "r" }, "Prix d'achat"),
-      h("th", { class: "r" }, "Prix actuel"), h("th", { class: "r" }, "Valeur"), h("th", { class: "r" }, "Latent"))),
-    h("tbody", {}, list.map((p) => h("tr", {},
-      h("td", { class: "wrap" }, h("b", {}, p.symbol), h("span", { class: "faint" }, "  " + p.name)), h("td", {}, p.venue || "—"),
-      h("td", { class: "r num" }, nf(4).format(p.qty)), h("td", { class: "r num" }, eur(p.avg_cost, 2)), h("td", { class: "r num" }, eur(p.price, 2)),
-      h("td", { class: "r num" }, eur(p.value, 2)), h("td", { class: `r num ${tone(p.pnl)}` }, `${seur(p.pnl)} (${pct(p.pnl_pct)})`))))));
-}
-
-function italyStrategyCard(x) {
-  const t = itOf(x.id);
-  if (!t) return null;
-  return h("div", { class: "card span-12" },
-    h("div", { class: "card-head" },
-      h("div", {}, h("h2", {}, "Version Italie"), h("div", { class: "sub" }, "Mêmes décisions sur les équivalents européens, en euros, impôts italiens compris")),
-      h("a", { class: "linkbtn", href: "#/italie" }, "Tout voir")),
-    h("div", { class: "kv", style: { marginBottom: "12px" } }, [
-      ["Valeur", eur(t.equity, 2)], ["Brut", pct(t.pnl_pct)], ["Net d'impôts si vendu", pct(t.net_pct)], ["Version US", pct(t.us_pnl_pct)],
-      ["Impôts retenus", eur(t.taxes, 2)], ["Pertes reportables", eur(t.carry, 2)],
-    ].map(([k, v]) => h("div", {}, h("small", {}, k), h("b", { class: "num" }, v)))),
-    t.positions.length ? itPositionsTable(t.positions)
-      : h("div", { class: "empty" }, t.pending && Object.keys(t.pending.targets || {}).length ? "Ordre prêt pour la prochaine ouverture européenne." : "100 % en liquidités."));
-}
-
-function viewItaly() {
-  const it = DATA.italia;
-  const title = h("div", { class: "section-title" }, h("h1", {}, "Version achetable en Italie"),
-    h("span", { class: "faint" }, "Mêmes décisions, équivalents européens, en euros, impôts italiens compris"));
-  if (!it || !it.enabled) return [title, h("div", { class: "card static empty" }, "La version Italie démarre à la prochaine exécution.")];
-  const A = it.assumptions, hs = it.holdings || {};
-  const cards = ["saison1", "offensive"].filter((k) => hs[k]).map((k) => {
-    const x = hs[k];
-    return h("div", { class: "card span-6 static" },
-      h("div", { class: "card-head" }, h("div", {}, h("h2", {}, x.name), h("div", { class: "sub" }, `Depuis le ${dShort(x.start)} · ${eur(x.capital)} fictifs`))),
-      h("div", { style: { display: "flex", alignItems: "baseline", gap: "10px", flexWrap: "wrap" } }, h("span", { class: "big num" }, eur(x.equity)), chipPct(x.pnl_pct)),
-      h("div", { class: "kv", style: { margin: "12px 0" } }, [
-        ["Net si tout était vendu", `${eur(x.net)} (${pct(x.net_pct)})`], ["Impôts déjà retenus", eur(x.taxes, 2)],
-        ["Pertes reportables", eur(x.carry, 2)], ["Timbre (0,2 % par an)", eur(x.bollo_due, 2)],
-      ].map(([kk, v]) => h("div", {}, h("small", {}, kk), h("b", { style: { fontSize: "14px" } }, v)))),
-      h("div", { class: "legend" }, h("span", {}, h("i", { style: { background: "#3dd6c6" } }), "Brut"), h("span", {}, h("i", { class: "dash" }), "Net d'impôts")),
-      seriesChart([{ label: "Brut", data: x.series, cap: x.capital, color: "#3dd6c6", fill: true },
-        { label: "Net d'impôts", data: x.series.map((p) => ({ d: p.d, v: p.n })), cap: x.capital, color: "#ffd166", dash: true }]));
-  });
-  const list = it.strategies.filter((x) => !x.benchmark).concat(it.strategies.filter((x) => x.benchmark));
-  const table = h("div", { class: "card span-12 static" }, h("h2", { style: { marginBottom: "10px" } }, "Stratégie par stratégie"),
-    h("div", { class: "table-wrap" }, h("table", {},
-      h("thead", {}, h("tr", {}, h("th", {}, "Stratégie"), h("th", { class: "r" }, "Version US"), h("th", { class: "r" }, "Italie (brut)"),
-        h("th", { class: "r" }, "Italie (net)"), h("th", { class: "r" }, "Valeur"), h("th", { class: "r" }, "Impôts retenus"), h("th", { class: "r" }, "Pertes reportables"))),
-      h("tbody", {}, list.map((x) => h("tr", {},
-        h("td", {}, h("span", { style: { color: x.color } }, "● "), h("a", { href: `#/strategie/${x.id}` }, x.name)),
-        h("td", { class: `r num ${tone(x.us_pnl_pct)}` }, pct(x.us_pnl_pct)), h("td", { class: `r num ${tone(x.pnl_pct)}` }, pct(x.pnl_pct)),
-        h("td", { class: `r num ${tone(x.net_pct)}` }, pct(x.net_pct)), h("td", { class: "r num" }, eur(x.equity, 0)),
-        h("td", { class: "r num" }, eur(x.taxes, 2)), h("td", { class: "r num" }, eur(x.carry, 2))))))),
-    h("p", { class: "note", style: { marginTop: "10px" } }, "Écart avec la version US : le cours euro-dollar, l'heure d'exécution (Milan ouvre avant Wall Street), les frais et l'écart de prix européens."));
-  const how = h("div", { class: "card span-12" }, h("h2", { style: { marginBottom: "8px" } }, "Comment c'est calculé"),
-    [
-      it.created && it.created.slice(0, 10) > it.start ? `Version lancée le ${dShort(it.created)} : la période depuis le ${dShort(it.start)} a été reconstituée avec les décisions réellement prises et les vrais prix d'ouverture européens.` : null,
-      "Mêmes décisions que les stratégies américaines, exécutées à l'ouverture de Milan (9 h) qui suit la décision, ou de Xetra pour le Trésor US 20 ans et plus et le bitcoin. S'il n'y a eu aucun échange ce jour-là, on attend le suivant.",
-      `Frais simulés : ${nf(2).format(A.fee_pct)} % par ordre et ${nf(2).format(A.slippage_pct)} % d'écart de prix. Ils seront remplacés par ceux de ton intermédiaire.`,
-      `Impôt retenu à chaque vente : ${nf(0).format(A.tax_pct)} % sur les gains d'ETF, ${nf(1).format(A.gov_pct)} % sur les ETF d'obligations d'État. Une perte d'ETF ne compense jamais un gain d'ETF : elle reste reportable 4 ans contre les gains d'ETC (or), d'ETP (bitcoin) ou d'actions.`,
-      `Bitcoin via un ETP : ${nf(0).format(A.tax_pct)} % (${nf(0).format(A.crypto_direct_pct)} % s'il était détenu en direct sur une plateforme crypto). À Milan, ces ETP sont pour l'instant réservés aux professionnels : la simulation passe par Xetra.`,
-      "Quasi-cash en euros (XEON) plutôt que des bons du Trésor US : pas de risque de change sur la partie prudente.",
-      `Timbre de ${nf(1).format(A.bollo_pct)} % par an sur la valeur du compte-titres, prélevé chaque trimestre. Dividendes des parts distribuantes convertis en euros, impôt retenu.`,
-      "Simulation pédagogique, pas un conseil d'investissement.",
-    ].filter(Boolean).map((t) => h("p", { class: "note" }, t)));
-  const instruments = h("div", { class: "card span-12" }, h("h2", { style: { marginBottom: "10px" } }, "Ce qu'on achèterait vraiment"),
-    h("div", { class: "table-wrap" }, h("table", {},
-      h("thead", {}, h("tr", {}, h("th", {}, "Actif simulé"), h("th", {}, "Équivalent achetable"), h("th", {}, "Code"), h("th", {}, "Place"), h("th", {}, "Fiscalité"))),
-      h("tbody", {}, it.instruments.map((m) => h("tr", {},
-        h("td", {}, h("b", {}, m.us), h("span", { class: "faint" }, "  " + m.us_name)), h("td", { class: "wrap" }, m.name), h("td", {}, h("b", {}, m.ticker)),
-        h("td", {}, m.venue), h("td", { class: "wrap" }, m.tax_label)))))));
-  const tr = (it.trades || []).filter((t) => t.side !== "BOLLO" || t.notional);
-  const trades = h("div", { class: "card span-12" }, h("h2", { style: { marginBottom: "10px" } }, "Ordres de la version Italie"),
-    tr.length ? h("div", { class: "table-wrap" }, h("table", {},
-      h("thead", {}, h("tr", {}, h("th", {}, "Date"), h("th", {}, "Stratégie"), h("th", {}, "Sens"), h("th", {}, "Instrument"), h("th", { class: "r" }, "Prix"),
-        h("th", { class: "r" }, "Montant"), h("th", { class: "r" }, "Impôt"), h("th", {}, "Prix utilisé"))),
-      h("tbody", {}, tr.slice(0, 40).map((t) => h("tr", {},
-        h("td", {}, dFr(t.date)), h("td", {}, h("span", { style: { color: color(t.strategy) } }, "● "), t.strategy_name),
-        h("td", {}, h("span", { class: `side ${t.side}` }, t.side.toLowerCase())), h("td", {}, h("b", {}, t.symbol)),
-        h("td", { class: "r num" }, t.side === "BOLLO" ? "—" : eur(t.price, 2)), h("td", { class: "r num" }, eur(t.notional, 2)),
-        h("td", { class: "r num" }, t.tax ? eur(t.tax, 2) : "—"), h("td", { class: "wrap" }, t.source)))))) : h("div", { class: "empty" }, "Aucun ordre pour l'instant."));
-  return [title, h("div", { class: "grid" }, ...cards, table, how, instruments, trades)];
+  const H = DATA.health, S = DATA.settings, got = Object.values(H.products).filter(Boolean), last = got.slice().sort().pop();
+  const runs = H.runs.map((r) => h("tr", {}, h("td", {}, timeFr(r.ts)), h("td", {}, chip(r.ok ? "ok" : "à voir", r.ok ? "up" : "warn")), h("td", { class: "r num" }, r.orders ?? "—"), h("td", { class: "r num" }, `${num(r.duration_s, 0)} s`), h("td", { class: "wrap" }, (r.errors || []).join(" · ") || r.error || "")));
+  return [h("div", { class: "section-title" }, h("h1", {}, "Santé du système"), chip(H.ok ? "● tout fonctionne" : "● à surveiller", H.ok ? "up" : "warn")), banner(), h("div", { class: "grid" },
+    card("span-12", "Exécution", null, null, kv([["Dernière exécution", timeFr(H.last_run)], ["Exécutions", H.runs_total], ["Programme", H.schedule], ["Produits cotés reçus", `${got.length}/${Object.keys(H.products).length} · ${dFr(last)}`], ["Rapport Telegram", H.telegram ? `${H.telegram.status} (${timeFr(H.telegram.ts)})` : "—"], ["Journées recoupées heure par heure", H.repaired.length ? H.repaired.map(dFr).join(", ") : "aucune"]]),
+      note("Chaque cotation européenne est comparée à ses échanges heure par heure. Quand la source laisse un trou ou affiche une journée fausse, la journée est reconstituée à partir des vrais échanges."), S.repo_url ? h("p", { class: "note" }, h("a", { href: S.repo_url, target: "_blank", rel: "noopener", class: "ext" }, "Voir le code et tout l'historique sur GitHub")) : null),
+    card("span-12 static", "Dernières exécutions", null, null, runs.length ? h("div", { class: "table-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Quand"), h("th", {}, "État"), h("th", { class: "r" }, "Ordres"), h("th", { class: "r" }, "Durée"), h("th", {}, "Remarques"))), h("tbody", {}, runs))) : h("div", { class: "empty" }, "Aucune exécution.")))];
 }
 
 /* ---------------------------------------------------------------- navigation et rendu */
-function route() {
-  const parts = location.hash.replace(/^#\/?/, "").split("/");
-  return { name: parts[0] || "vue", arg: parts[1] };
-}
-function render() {
+const VIEWS = { vue: viewOverview, classement: viewLeaderboard, strategie: viewStrategy, actifs: viewAssets, simulateur: viewSimulator, ordres: viewTrades, journal: viewJournal, methode: viewMethod, sante: viewHealth };
+function route() { const p = location.hash.replace(/^#\/?/, "").split("/"); return { name: VIEWS[p[0]] ? p[0] : "vue", arg: p[1] }; }
+function render(keep) {
   if (!DATA) return;
   charts.forEach((c) => c.destroy()); charts = [];
   const r = route();
-  const views = { vue: viewOverview, classement: viewLeaderboard, offensive: viewOffensive, italie: viewItaly, strategie: () => viewStrategy(r.arg),
-    positions: viewPositions, ordres: viewTrades, journal: viewJournal, marche: viewMarket, sante: viewHealth };
-  const view = document.getElementById("view");
-  view.replaceChildren(...[(views[r.name] || viewOverview)()].flat(Infinity).filter(Boolean));
-  const st = r.name === "strategie" ? strat(r.arg) : null;
-  const active = st ? ((st.division || "saison1") === "offensive" ? "offensive" : "classement") : r.name;
+  document.getElementById("view").replaceChildren(...[VIEWS[r.name](r.arg)].flat(Infinity).filter(Boolean));
+  const active = r.name === "strategie" ? "classement" : ["ordres", "journal", "sante"].includes(r.name) && !document.querySelector(`.rail [data-route="${r.name}"]`) ? "methode" : r.name;
   document.querySelectorAll("[data-route]").forEach((a) => a.classList.toggle("active", a.dataset.route === active));
-  window.scrollTo({ top: 0, behavior: "instant" in window ? "instant" : "auto" });
+  if (keep !== true) window.scrollTo(0, 0);
 }
 function chrome() {
   document.getElementById("rail").replaceChildren(...NAV.map(([r, i, l]) => h("a", { href: `#/${r}`, "data-route": r, "aria-label": l }, icon(i), h("span", { class: "tip" }, l))));
-  const tb = document.getElementById("tabbar");
-  tb.replaceChildren(...TABS.map(([r, i, l]) => h("a", { href: `#/${r}`, "data-route": r }, h("span", { class: "tb-icon" }, icon(i)), l)));
-  const repo = DATA && DATA.settings.repo_url;
-  if (repo) tb.append(h("a", { class: "fab", href: `${repo}/actions/workflows/sorel.yml`, target: "_blank", rel: "noopener", title: "Lancer une exécution maintenant (GitHub)" }, "+"));
+  document.getElementById("tabbar").replaceChildren(...TABS.map(([r, i, l]) => h("a", { href: `#/${r}`, "data-route": r }, h("span", { class: "tb-icon" }, icon(i)), l)));
 }
 function embedded() {
-  // Les données sont intégrées dans la page à chaque exécution : elle s'affiche même si le réseau est instable.
-  const el = document.getElementById("sorel-data");
+  const el = document.getElementById("sorel-data");   // données intégrées dans la page à chaque exécution
   if (!el) return null;
   try { return JSON.parse(el.textContent); } catch (e) { return null; }
 }
-function show() {
+const valid = (d) => d && d.season && d.version && d.version >= "4";
+function show(keep) {
   chrome();
-  document.getElementById("seasonLabel").textContent = `${DATA.season.name} · simulation sur le marché réel`;
+  document.getElementById("seasonLabel").textContent = `${DATA.season.name} · argent fictif, marché réel`;
   document.getElementById("updated").textContent = `Mis à jour ${timeFr(DATA.generated_at)}`;
   document.getElementById("statusDot").classList.toggle("bad", !DATA.health.ok);
-  render();
+  render(keep);
 }
 async function load() {
   // Cherche une version plus récente ; en cas d'échec, la page garde ce qu'elle affiche déjà.
   let fresh = null;
-  try {
-    const r = await fetch(`data/dashboard.json?t=${Date.now()}`, { cache: "no-store" });
-    if (r.ok) fresh = await r.json();
-  } catch (e) { fresh = null; }
-  if (fresh && fresh.season && (!DATA || fresh.generated_at > DATA.generated_at)) { DATA = fresh; show(); return; }
-  if (!DATA) {
-    document.getElementById("view").replaceChildren(h("div", { class: "card static empty" },
-      h("p", {}, "Connexion impossible pour le moment : les données n'ont pas pu être chargées."),
-      h("button", { class: "linkbtn", type: "button", onclick: () => load() }, "Réessayer")));
-  }
+  try { const r = await fetch(`data/dashboard.json?t=${Date.now()}`, { cache: "no-store" }); if (r.ok) fresh = await r.json(); } catch (e) { fresh = null; }
+  if (valid(fresh) && (!DATA || fresh.generated_at > DATA.generated_at)) { DATA = fresh; show(true); return; }
+  if (!DATA) document.getElementById("view").replaceChildren(h("div", { class: "card static empty" }, h("p", {}, "Connexion impossible pour le moment : les données n'ont pas pu être chargées."), h("button", { class: "linkbtn", type: "button", onclick: () => load() }, "Réessayer")));
 }
-function start() {
-  DATA = embedded();
-  if (DATA && DATA.season) show(); else DATA = null;
-  load();
-}
+function start() { const d = embedded(); if (valid(d)) { DATA = d; show(); } load(); }
 document.getElementById("search").addEventListener("input", (e) => {
   ui.query = e.target.value;
   if (!DATA) return;
-  if (["vue", "classement", "offensive", "italie", "strategie", "sante"].includes(route().name) && ui.query.length > 1) location.hash = "#/journal";
-  else render();
+  if (!["actifs", "ordres", "journal"].includes(route().name) && ui.query.length > 1) location.hash = "#/actifs"; else render(true);
 });
-window.addEventListener("hashchange", () => { if (DATA) render(); });
+window.addEventListener("hashchange", () => render());
 document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
 // Démarrage après le chargement de la bibliothèque de graphiques (script « defer »).
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();

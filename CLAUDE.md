@@ -15,7 +15,7 @@ Saison 2027 : du 28/12/2026 au 28/02/2027. But : savoir ce qui vaut le coup avan
 
 ## Avant chaque envoi sur `main`
 1. `pip install -r requirements.txt pytest` puis `python -m pytest tests -q` : tout doit passer. Le robot lance ces tests avant de travailler : un test cassé l'arrête.
-2. `node --check site/app.js` si la page change.
+2. Moteur modifié : `python labo/repetition.py 1` et `python labo/repetition.py 2`, zéro alerte et zéro écart. Page modifiée : `node --check site/app.js`, puis `labo/ecrans.py`.
 3. `git pull --rebase` puis un seul commit clair en français, et `git push origin HEAD:main`. Vérifier ensuite que le passage suivant du robot est vert.
 
 ## Les attaques

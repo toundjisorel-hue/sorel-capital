@@ -20,7 +20,7 @@ r = f("^IRX") / 100 / 252
 R = {"sp500": f("^GSPC").pct_change().fillna(0) + .015 / 252, "nasdaq": f("^NDX").pct_change().fillna(0) + .001 / 252, "or": f("GC=F").pct_change().fillna(0), "cash": r}
 for a in ("sp500", "nasdaq"):
     R[a + "x2"] = 2 * R[a] - r - .011 / 252
-ST = {a: (trend_states(X[t], 200, .03).reindex(cal).ffill().shift(1).fillna(0) == 1).astype(float) for a, t in (("sp500", "^GSPC"), ("nasdaq", "^NDX"))}
+ST = {a: (trend_states(X[t], 200, .03).reindex(cal).ffill().shift(EXEC).fillna(0) == 1).astype(float) for a, t in (("sp500", "^GSPC"), ("nasdaq", "^NDX"))}
 
 
 def series(parts):

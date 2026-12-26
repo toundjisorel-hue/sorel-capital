@@ -226,7 +226,7 @@
   "net_cagr": 12.1
  },
  "from": "2005-12-01",
- "generated": "2026-12-26T04:45:40+00:00",
+ "generated": "2026-12-26T04:56:11+00:00",
  "retired": {
   "Double momentum": {
    "best_year": {
@@ -325,8 +325,13 @@
    "max_dd": -61.6,
    "months12_positive": 63,
    "net_cagr": 12.4,
+   "one_day": -36.7,
    "orders_per_year": 2.9,
    "to": "2026-12-24",
+   "weekend": {
+    "max_dd": -71.1,
+    "net_cagr": 7.2
+   },
    "worst_year": {
     "pct": -55.7,
     "year": 2018
@@ -356,7 +361,7 @@
     "year": 2021
    },
    "bubble": {
-    "end": -14.1,
+    "end": -15.9,
     "max_dd": -21.7
    },
    "five": {
@@ -414,12 +419,17 @@
    "max_dd": -46.2,
    "months12_positive": 69,
    "net_cagr": 11.4,
+   "one_day": -40.9,
    "orders_per_year": 1.1,
    "since_2018": {
     "max_dd": -46.2,
     "net_cagr": 10.5
    },
    "to": "2026-12-24",
+   "weekend": {
+    "max_dd": -60.9,
+    "net_cagr": 8.1
+   },
    "worst_year": {
     "pct": -38.4,
     "year": 2022
@@ -512,12 +522,17 @@
    "max_dd": -30.8,
    "months12_positive": 75,
    "net_cagr": 7.1,
+   "one_day": -20.5,
    "orders_per_year": 10.5,
    "since_2018": {
     "max_dd": -30.8,
     "net_cagr": 9.0
    },
    "to": "2026-12-24",
+   "weekend": {
+    "max_dd": -30.8,
+    "net_cagr": 7.2
+   },
    "worst_year": {
     "pct": -5.7,
     "year": 2018
@@ -555,8 +570,8 @@
     "year": 2021
    },
    "bubble": {
-    "end": -10.9,
-    "max_dd": -17.1
+    "end": -11.7,
+    "max_dd": -17.8
    },
    "five": {
     "ahead": 47,
@@ -613,12 +628,17 @@
    "max_dd": -25.9,
    "months12_positive": 81,
    "net_cagr": 10.6,
+   "one_day": -22.5,
    "orders_per_year": 2.3,
    "since_2018": {
     "max_dd": -26.0,
     "net_cagr": 11.6
    },
    "to": "2026-12-24",
+   "weekend": {
+    "max_dd": -35.3,
+    "net_cagr": 9.5
+   },
    "worst_year": {
     "pct": -20.0,
     "year": 2022
@@ -714,12 +734,14 @@
    "max_dd": -51.8,
    "months12_positive": 83,
    "net_cagr": 9.5,
+   "one_day": -20.5,
    "orders_per_year": 0.0,
    "since_2018": {
     "max_dd": -33.2,
     "net_cagr": 12.1
    },
    "to": "2026-12-24",
+   "weekend": null,
    "worst_year": {
     "pct": -34.5,
     "year": 2008
@@ -757,8 +779,8 @@
     "year": 2024
    },
    "bubble": {
-    "end": -19.8,
-    "max_dd": -25.7
+    "end": -20.5,
+    "max_dd": -26.4
    },
    "five": {
     "ahead": 61,
@@ -815,12 +837,17 @@
    "max_dd": -25.3,
    "months12_positive": 82,
    "net_cagr": 11.7,
+   "one_day": -24.1,
    "orders_per_year": 3.8,
    "since_2018": {
     "max_dd": -25.2,
     "net_cagr": 13.6
    },
    "to": "2026-12-24",
+   "weekend": {
+    "max_dd": -36.9,
+    "net_cagr": 10.1
+   },
    "worst_year": {
     "pct": -21.7,
     "year": 2022

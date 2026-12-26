@@ -25,6 +25,7 @@ LONG = {"sp500": "^GSPC", "nasdaq": "^NDX", "or": "GC=F"}      # séries plus an
 DRAG = {"sp500": .0025, "nasdaq": .0025, "smallcaps": .003, "monde": .001, "emergents": 0, "oblig10": 0, "oblig20": 0, "or": -.0025,
         "matieres": -.004, "immobilier": .005, "tech": .003, "energie": .006, "finance": .004, "sante": .003, "industrie": .003,
         "conso": .003, "consobase": .005, "services": .006, "materiaux": .004}
+BLACK_MONDAY = "1987-10-19"                                    # la pire séance de l'histoire du S&P 500
 HORIZONS = (1, 5, 10, 21, 31, 42)
 
 
@@ -182,12 +183,28 @@ def bubble(hist: dict[str, pd.DataFrame], parts: list[dict]) -> dict | None:
             x = x + p["w"] * r[base]
         else:
             c = config.TRENDS[base]
-            on = (trend_states(hist[LONG[base]]["Close"], c["n"], c["band"]).reindex(cal).ffill().shift(1) == 1).astype(float)
+            on = (trend_states(hist[LONG[base]]["Close"], c["n"], c["band"]).reindex(cal).ffill().shift(2) == 1).astype(float)   # exécuté à la clôture du lendemain, comme plus haut
             x = x + p["w"] * (on * (2 * r[base] - rf - .011 / 252) + (1 - on) * rf)
         used += p["w"]
     v = (1 + (x + (1 - used) * rf)[BUBBLE[0]:BUBBLE[1]]).cumprod().to_numpy()
     v = np.concatenate([[1.0], v])
     return {"max_dd": round(float((v / np.maximum.accumulate(v) - 1).min()) * 100, 1), "end": round(float(v[-1] - 1) * 100, 1)}
+
+
+def one_day_crash(hist: dict[str, pd.DataFrame], parts: list[dict]) -> float:
+    """Perte en une seule séance si le lundi noir de 1987 revenait pendant que tout est investi : aucune règle du soir n'a le temps
+    d'agir. Toutes les actions comptées comme le S&P 500, le produit ×2 au double, l'or à zéro, le bitcoin à sa pire journée depuis 2018."""
+    stock = float(hist["^GSPC"]["Close"].pct_change()[BLACK_MONDAY])
+    btc = float(hist["BTC-EUR"]["Close"].pct_change()[BTC_START:].min())
+    shock = lambda a: 2 * stock if a.endswith("x2") else {"or": 0.0, "bitcoin": btc}.get(a, stock)
+    return round(sum(p["w"] * shock(p.get("hold") or p["on"]) for p in parts) * 100, 1)
+
+
+def weekend(b: Bench, dec: list[tuple[int, dict]]) -> list[tuple[int, dict]]:
+    """Les mêmes décisions, mais suivies le week-end seulement : l'ordre part le lundi, avec la dernière décision de la semaine."""
+    iso = b.cal.isocalendar()
+    friday = pd.Series(range(len(b.cal)), index=b.cal).groupby([iso.year.to_numpy(), iso.week.to_numpy()]).transform("max").to_numpy()
+    return sorted({int(friday[i]): w for i, w in dec if friday[i] < len(b.cal) - 1}.items())
 
 
 def best_trade(b: Bench, parts: list[dict], start: str) -> dict | None:
@@ -255,6 +272,8 @@ def main(hist: dict[str, pd.DataFrame] | None = None) -> dict:
         item = out["strategies"][s["id"]]
         item["bubble"] = bubble(hist, s["parts"]) if "parts" in s and not only_btc else None
         item["best_trade"] = best_trade(b, s.get("parts", []), item["from"])
+        item["one_day"] = one_day_crash(hist, s["parts"] if "parts" in s else [{"w": 1.0, "hold": "sp500"}])
+        item["weekend"] = None if s.get("benchmark") else {k: v for k, v in summary(b.run(weekend(b, dec), item["from"])).items() if k in ("net_cagr", "max_dd")}
         if not only_btc:
             five = ref5 if s.get("benchmark") else five_years(b, dec)
             item["five"] = {"n": len(five), "ahead": None if s.get("benchmark") else round(float((five > ref5).mean() * 100)),

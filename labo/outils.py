@@ -16,6 +16,7 @@ from sorel import backtest, config  # noqa: E402
 
 config.TRENDS.setdefault("nasdaq", {"signal": "QQQ", "n": 200, "band": 0.03})     # thermomètre de recherche, plus utilisé par la saison
 
+EXEC = 2      # décidé à la clôture du jour J, exécuté à la clôture de J+1 : le rendement compte à partir de J+2 (même règle que le banc d'essai)
 CACHE = Path(os.environ.get("SOREL_LABO_CACHE", "/tmp/sorel_labo_prix.pkl"))
 
 

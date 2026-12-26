@@ -21,7 +21,7 @@ for t, (nm, dv) in NAMES.items():
     g = X[t]; r = (X["^IRX"].reindex(X["^IRX"].index.union(g.index)).ffill().reindex(g.index) / 100).fillna(.05)
     one = g.pct_change().fillna(0) + dv / 252
     two = 2 * one - r / 252 - .011 / 252
-    st = (trend_states(g, 200, .03).shift(1).fillna(0) == 1).astype(float)
+    st = (trend_states(g, 200, .03).shift(EXEC).fillna(0) == 1).astype(float)
     x = st * two + (1 - st) * r / 252 - st.diff().abs().fillna(0) * .0011
     m = .3 * one + .4 * x + .3 * r / 252
     a = g.index[200]; y = (g.index[-1] - a).days / 365.25
@@ -34,6 +34,6 @@ g = X["^N225"]
 print("\nJapon à partir du sommet de fin 1989, avec un taux de 0,5 %/an comme au Japon (prudent pour l'argent en attente) :")
 for z in ("2009-12-31", "2026-12-24"):
     one = g.pct_change().fillna(0) + .01 / 252; r = .005 / 252
-    st = (trend_states(g, 200, .03).shift(1).fillna(0) == 1).astype(float); two = 2 * one - r - .011 / 252
+    st = (trend_states(g, 200, .03).shift(EXEC).fillna(0) == 1).astype(float); two = 2 * one - r - .011 / 252
     x = st * two + (1 - st) * r - st.diff().abs().fillna(0) * .0011; m = .3 * one + .4 * x + .3 * r
     print(f"  jusqu'à {z[:4]} : gardé ×{(1 + one['1989-12-29':z]).prod():.2f}, moteur ×{(1 + x['1989-12-29':z]).prod():.2f}, mélange ×{(1 + m['1989-12-29':z]).prod():.2f}")

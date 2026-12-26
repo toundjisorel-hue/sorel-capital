@@ -21,7 +21,7 @@ from sorel.signals import trend_states                                          
 
 
 def play(n, band, a, z):
-    st = trend_states(g, n, band).shift(1).fillna(0)                                               # décidé le soir, appliqué le lendemain
+    st = trend_states(g, n, band).shift(EXEC).fillna(0)                                               # exécuté à la clôture du lendemain
     st = (st == 1).astype(float)
     x = (st * two + (1 - st) * r / 252 - st.diff().abs().fillna(0) * .0011)[a:z]
     m = .3 * one[a:z] + .4 * x + .3 * r[a:z] / 252                                                 # le mélange, l'or remplacé par des bons du Trésor

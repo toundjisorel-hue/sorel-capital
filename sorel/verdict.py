@@ -72,7 +72,8 @@ def strategy_verdict(cfg: dict, live: dict, bench_pct: float, history: dict, ses
                                f"{pct(ref['net_cagr'])} pour le S&P 500 gardé."})
         checks.append({"title": "Protège-t-elle ?", "ok": guards, "mid": False,
                        "text": f"Pire chute connue : {pct(worst(h))}, contre {pct(worst(ref))} pour le S&P 500 gardé. Gain net : {pct(h['net_cagr'])} par an, "
-                               f"contre {pct(ref['net_cagr'])}." + (f" Dans la bulle de 2000 : {pct(bu['max_dd'])}." if bu else "")})
+                               f"contre {pct(ref['net_cagr'])}." + (f" Dans la bulle de 2000 : {pct(bu['max_dd'])}." if bu else "") +
+                               (f" Un krach en un seul jour, comme en 1987, lui coûterait {fr(abs(h['one_day']), 1)} %." if h.get("one_day") else "")})
         if bt:
             checks.append({"title": "Sans son meilleur coup", "ok": bt["without"] >= bt["with"] / 2, "mid": False,
                            "text": f"{bt['trades']} trades en tout. Sans le meilleur, elle passe de {pct(bt['with'])} à {pct(bt['without'])} par an, avant frais et impôts."})

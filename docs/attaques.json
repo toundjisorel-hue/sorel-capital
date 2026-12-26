@@ -7,7 +7,7 @@
   "test": "labo/a09_bulle_2000.py",
   "title": "La bulle Internet manquait au passé affiché",
   "attack": "Le passé affiché commence fin 2005. Que devenaient les portefeuilles quand la bulle de 2000 a éclaté ?",
-  "result": "Sorel Turbo aurait perdu 54 %, plus que le S&P 500 gardé (47 %), alors que sa pire chute affichée était de 31 %. La pièce fautive : le Nasdaq ×2.",
+  "result": "Sorel Turbo aurait perdu 50 %, plus que le S&P 500 gardé (47 %), alors que sa pire chute affichée était de 31 %. La pièce fautive : le Nasdaq ×2.",
   "action": "Dans Turbo, le Nasdaq ×2 est remplacé par le S&P 500 ×2. Sa chute dans la bulle passe à 26 %, sa pire chute depuis 2005 à 25 %, pour un gain net de 11,7 % par an au lieu de 12,3 %. La bulle compte maintenant dans tous les verdicts."
  },
  {
@@ -36,12 +36,12 @@
   "id": 4,
   "date": "2026-12-26",
   "level": "haute",
-  "status": "a résisté",
+  "status": "limite connue",
   "test": "labo/a04_jamais_vu.py",
   "title": "Le moteur sur 43 ans qu'il n'avait jamais vus",
   "attack": "La règle « S&P 500 ×2 quand la tendance est bonne » a été réglée sur les années récentes. Et de 1962 à 2004 ?",
-  "result": "14,9 % par an contre 10,3 % pour l'indice gardé, avec une pire chute de 39 % au lieu de 47 %. En dollars, avant impôts. 19 réglages voisins sur 20 battent aussi l'indice.",
-  "action": "C'est la preuve la plus solide du projet : ce moteur reste au cœur des portefeuilles."
+  "result": "Il gagne toujours plus que l'indice gardé : 13,2 % par an contre 10,3 %, en dollars et avant impôts, et 18 réglages voisins sur 20 font pareil. Mais sa pire chute est plus profonde : 63 % contre 47 %, à cause du krach d'octobre 1987.",
+  "action": "Le gain tient, la protection non. Il reste au cœur des portefeuilles, mais jamais à 100 %. Chiffres corrigés le 26/12 : ma première version supposait une sortie au prix du signal, trop flatteuse."
  },
  {
   "id": 5,
@@ -84,7 +84,7 @@
   "test": "labo/a08_autres_pays.py",
   "title": "Et si l'Amérique devenait le Japon ?",
   "attack": "La même règle, sans rien régler, sur neuf autres Bourses, dont le Japon et ses décennies perdues.",
-  "result": "Le moteur rapporte plus que l'indice gardé sur 7 marchés sur 9 (sauf Royaume-Uni et Australie). Au Japon, vingt ans après le sommet de 1989, l'indice valait encore un tiers de sa valeur, alors que le mélange n'avait presque rien perdu. Mais ses chutes vont de 42 % à 81 % selon le pays.",
+  "result": "Le moteur rapporte plus que l'indice gardé sur 7 marchés sur 9 (égalité au Royaume-Uni, derrière en Australie). Au Japon, vingt ans après le sommet de 1989, l'indice valait encore un tiers de sa valeur, alors que le mélange n'avait rien perdu. Mais les chutes du moteur vont de 51 % à 79 % selon le pays.",
   "action": "Le moteur ne dépend pas d'un seul pays. On ne met jamais tout dessus."
  },
  {
@@ -130,5 +130,38 @@
   "attack": "Les tests partent de 5 000 €. On recommence avec 300 € et avec 100 € par mois.",
   "result": "Avec 300 €, Sorel 2027 fait 10,2 % par an au lieu de 10,8 %. Avec 100 € par mois pendant 5 ans (6 100 € versés), on récupère net 1,28 fois l'argent versé en général, 1,19 fois dans le pire cas (1,04 pour le S&P 500).",
   "action": "Les frais ne cassent pas le projet. À ajouter au simulateur : le versement mensuel."
+ },
+ {
+  "id": 13,
+  "date": "2026-12-26",
+  "level": "moyenne",
+  "status": "réparée",
+  "test": "tests/test_engine.py",
+  "title": "Et si une IA répond de travers ?",
+  "attack": "Les gérants IA lisent des titres de presse et répondent librement. On a essayé des titres piégés et des réponses mal écrites.",
+  "result": "383 textes piégés affichés sur 12 pages : aucun ne s'exécute. Une IA qui obéirait à un piège reste limitée à 30 ou 40 % par actif. Mais une réponse « 40, 30, 20, 1 » était mal lue : 1 % de bitcoin devenait 31 % du portefeuille.",
+  "action": "Lecture corrigée, avec un test. Les ordres prêts pour lundi n'étaient pas touchés. Les titres sont maintenant présentés à l'IA comme des informations, jamais comme des consignes."
+ },
+ {
+  "id": 14,
+  "date": "2026-12-26",
+  "level": "haute",
+  "status": "limite connue",
+  "test": "labo/a11_retard.py",
+  "title": "Un krach en un seul jour",
+  "attack": "Le vendredi 16 octobre 1987 au soir, la règle disait de sortir. Le krach est arrivé le lundi : −20,5 % en une séance.",
+  "result": "Selon l'heure de sortie, le moteur aurait perdu entre 20 % et 52 % en quelques jours. Si ce jour revenait, Sorel 2027 perdrait 22,5 %, Turbo 24,1 % et le S&P ×2 filtré 40,9 %, contre 20,5 % pour le S&P 500 gardé.",
+  "action": "Aucune règle du soir n'évite ça : Sorel protège dans les longues baisses, pas contre un krach d'un jour. Le chiffre est maintenant affiché sur chaque stratégie, et le S&P ×2 ne dépasse pas 40 % de Sorel et de Turbo."
+ },
+ {
+  "id": 15,
+  "date": "2026-12-26",
+  "level": "haute",
+  "status": "ouverte",
+  "test": "labo/a11_retard.py",
+  "title": "Des ordres en retard, ou seulement le week-end",
+  "attack": "En vrai, on oublie, on travaille, on dort. On a rejoué vingt ans avec des ordres en retard de 1 à 10 séances, puis suivis le week-end seulement.",
+  "result": "Sorel 2027 gagne encore entre 9,5 et 10,6 % par an, mais sa pire chute passe de 26 % à 36 %. Le S&P ×2 filtré suivi le week-end tombe à 8,1 % par an, moins que le S&P 500 gardé (9,5 %). Le bitcoin filtré peut tomber à 0,6 %.",
+  "action": "En réel, l'ordre doit partir le matin qui suit le signal. Bonne nouvelle : cela fait 2 à 4 ordres par an pour Sorel et Turbo. À construire avant l'argent réel : une alerte sonore à 8 h ces jours-là."
  }
 ]

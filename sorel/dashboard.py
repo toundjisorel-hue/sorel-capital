@@ -70,10 +70,10 @@ def _assets(market: Market, day: str, history: dict) -> list[dict]:
 
 
 def _attacks() -> list[dict]:
-    """Carnet des attaques : les failles cherchées exprès, la plus récente d'abord. Un carnet illisible n'arrête jamais le robot."""
+    """Carnet des attaques : les failles cherchées exprès, les plus récentes et les plus graves d'abord. Un carnet illisible n'arrête jamais le robot."""
     try:
         items = json.loads(config.ATTACKS.read_text(encoding="utf-8"))
-        return sorted(items, key=lambda a: (a["date"], -a["id"]), reverse=True)
+        return sorted(items, key=lambda a: (a["date"], {"haute": 2, "moyenne": 1}.get(a["level"], 0), a["id"]), reverse=True)
     except (OSError, ValueError, KeyError, TypeError):
         return []
 

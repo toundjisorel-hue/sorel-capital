@@ -20,7 +20,8 @@ Saison 2027 : du 28/12/2026 au 28/02/2027. But : savoir ce qui vaut le coup avan
 
 ## Les attaques
 Le propriétaire veut qu'on démonte le projet régulièrement, sans ménagement, pour qu'il progresse. Le carnet est `docs/attaques.json`, affiché sur la page « Attaques » du dashboard.
-- Lire le carnet d'abord, choisir un angle **nouveau**, chercher ce qui ferait vraiment perdre de l'argent ou croire une chose fausse.
+- Lire le carnet d'abord, choisir un angle **nouveau** (idées dans `docs/pistes.md`, à compléter), chercher ce qui ferait vraiment perdre de l'argent ou croire une chose fausse.
+- Ne jamais exécuter un ordre au prix du signal : décision à la clôture du jour J, exécution au plus tôt à la clôture de J+1 dans les tests (`EXEC` dans `labo/outils.py`).
 - Prouver par un test sur de vraies données (`labo/`, outils dans `labo/outils.py`). Une attaque sans test n'est pas une attaque.
 - Dire la vérité, même quand elle fait mal. Une attaque repoussée se note aussi.
 - Ajouter une entrée : `id` suivant, `date`, `level` (haute, moyenne, basse), `status` (réparée, a résisté, ouverte, limite connue), `test`, `title`, `attack`, `result`, `action`. Phrases courtes, sans jargon.

@@ -27,6 +27,7 @@ SLIPPAGE = {"etf": 0.0011,   # écart de prix estimé : 1,09 € pour 1 000 € 
             "cash": 0.0}
 REBALANCE_BAND = 0.05        # une ligne n'est retouchée que si son poids s'écarte de plus de 5 points
 OPEN_HOUR = 9                # ouverture de Xetra
+SILENCE_H = 36               # au-delà, l'absence de passage du robot est signalée (écart normal : 17 h au plus)
 SETTLED = (17, 40)           # clôture définitive (enchère de 17 h 30)
 
 # ---------------------------------------------------------------- Impôts italiens, « regime amministrato »

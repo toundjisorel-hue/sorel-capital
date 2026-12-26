@@ -4,9 +4,8 @@ Angles pas encore testés, à piocher et à compléter. Une piste traitée sort 
 
 ## Avant l'argent réel
 - **Alerte du matin** : un message Telegram sonore à 8 h, seulement le jour où un ordre doit partir (attaque 15). À construire avant mars.
-- **Versement mensuel** : l'ajouter au simulateur, avec les vrais résultats de `labo/a06_petits_montants.py`.
 - **Produit indisponible** : le S&P 500 ×2 disparaît du catalogue ou ferme. Quel remplaçant, quel coût, quel impôt ?
-- **Impôts 2027** : vérifier chaque taux de `sorel/config.py` dans une source officielle, avec les cas limites (or, bitcoin, timbre).
+- **Impôts 2027** : relire chaque taux de `sorel/config.py` dans la loi publiée en Gazzetta Ufficiale (début janvier) et sur le site de l'Agenzia delle Entrate.
 - **Heure de l'ordre** : 9 h contre 10 h ou 15 h 30. Quel écart de prix réel sur les produits peu échangés ?
 
 ## Les chiffres
@@ -14,7 +13,6 @@ Angles pas encore testés, à piocher et à compléter. Une piste traitée sort 
 - **Le dollar** : quelle part du gain passé vient du dollar ? Et s'il perdait 20 % ?
 - **Dix ans de marché plat** (1966-1982, Japon) : combien de faux signaux, quel coût après impôts italiens ?
 - **Hausse des prix** : le gain réel, comparé à un compte rémunéré ou à une obligation d'État italienne.
-- **Seuils des verdicts** : quelles étiquettes changent avec des seuils voisins (50 %, deux tiers, un point) ?
 - **Chance de date** : la rotation en fin de mois contre le 5, le 10 ou le 15.
 
 ## Le comportement
@@ -23,7 +21,7 @@ Angles pas encore testés, à piocher et à compléter. Une piste traitée sort 
 - **Lisibilité** : un débutant comprend-il la page Vue en 30 secondes ? Chasser les mots difficiles.
 
 ## La machine
-- **Robot en panne** : GitHub saute une nuit, puis deux. L'ordre part-il le bon jour, au bon prix ?
+- **Veilleur extérieur** : si GitHub s'arrête, seule la page le dit. En réel, il faut un deuxième système qui prévient sur le téléphone.
 - **Vieillissement** : versions des dépendances figées, avertissement Node 20 des actions GitHub.
 - **Vie privée** : tout ce que le dépôt public montre (fichiers, historique, journaux d'exécution).
 

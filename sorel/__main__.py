@@ -6,6 +6,7 @@ import logging
 import os
 import sys
 import time
+from datetime import datetime
 
 from . import config, dashboard, data, report, store, valuation
 from .engine import new_state, run_day
@@ -46,6 +47,20 @@ def _market():
     return data.fetch(saved=store.load_json(store.REPAIRS, {}))
 
 
+def _silence(state: dict, now: datetime) -> str | None:
+    """Trou depuis le dernier passage. Signalé pendant 24 h, le temps qu'un message de jour parte : en réel, un silence retarde les ordres."""
+    last = state.get("last_run")
+    gap = (now - datetime.fromisoformat(last)).total_seconds() / 3600 if last else 0
+    if gap > config.SILENCE_H:
+        state["silence"] = {"since": last, "back": now.isoformat(timespec="seconds")}
+    s = state.get("silence")
+    if not s or (now - datetime.fromisoformat(s["back"])).total_seconds() >= 24 * 3600:
+        return None
+    a, z = (datetime.fromisoformat(s[k]).astimezone(data.ROME) for k in ("since", "back"))
+    return (f"Le robot n'a pas tourné du {a:%d/%m} à {a.hour} h au {z:%d/%m} à {z.hour} h. Les comptes sont rattrapés aux vrais prix, "
+            "mais une décision a pu partir en retard.")
+
+
 def cmd_run(args) -> int:
     log, t0 = logging.getLogger("sorel"), time.time()
     market = _market()
@@ -57,6 +72,9 @@ def cmd_run(args) -> int:
         return 1
     errors = [f"Cours Yahoo absents pour {', '.join(missing)} : ces produits ne sont pas échangés ce soir."] if missing else []
     state = store.load_json(store.STATE) or new_state(market.now)
+    silent = _silence(state, market.now)
+    if silent:
+        errors.append(silent)
     res = run_day(state, market, decide_ai=_ai(), ledger=store.read_trades())
     store.append_trades(res.fills, ts)
     store.save_json(store.STATE, state)

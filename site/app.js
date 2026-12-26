@@ -22,7 +22,7 @@ const KIND = { decision: "décision", execution: "exécution", dividende: "divid
 
 let DATA = null;
 let charts = [];
-const ui = { journal: "all", trades: "all", query: "", sim: null, amount: 1000 };
+const ui = { journal: "all", trades: "all", query: "", sim: null, amount: 1000, monthly: 100 };
 
 /* ---------------------------------------------------------------- outils */
 // Espaces insécables à la française : jamais « 40 » en fin de ligne et « % » à la suivante.
@@ -137,8 +137,11 @@ function seriesChart(list) {
 const legend = (...items) => h("div", { class: "legend" }, items.map(([c, t]) => h("span", {}, h("i", c ? { style: { background: c } } : { class: "dash" }), t)));
 
 /* ---------------------------------------------------------------- morceaux communs */
+// Heures depuis le dernier passage du robot, calculées par le navigateur : l'alerte marche même si le robot est arrêté.
+const silence = () => DATA.season.status === "terminée" ? 0 : (Date.now() - new Date(DATA.generated_at)) / 36e5;
 function banner() {
-  const out = [], H = DATA.health;
+  const out = [], H = DATA.health, mute = silence();
+  if (mute > 36) out.push(h("div", { class: "banner warn" }, icon("shield"), h("span", {}, `Le robot n'a pas donné de nouvelles depuis ${mute < 72 ? `${Math.floor(mute)} heures` : `${Math.floor(mute / 24)} jours`}. Ces chiffres sont anciens : rien à décider avant son prochain passage.`)));
   if (soon()) out.push(h("div", { class: "banner" }, icon("clock"), h("span", {}, `Départ le ${dShort(DATA.season.start)} à 9 h, à l'ouverture de Xetra. Les premiers ordres sont prêts ; aucun n'est exécuté avant.`)));
   if (DATA.season.status === "terminée") out.push(h("div", { class: "banner" }, icon("trophy"), h("span", {}, "Saison terminée : les verdicts sont définitifs.")));
   if (!H.ok && H.errors.length) out.push(h("div", { class: "banner warn" }, icon("shield"), h("span", {}, H.errors.slice(0, 2).join(" · "))));
@@ -300,7 +303,25 @@ function viewSimulator(id) {
     h("div", { class: "filters" }, DATA.strategies.map((y) => h("button", { class: y.id === x.id ? "on" : "", onclick: () => { ui.sim = y.id; if (location.hash.split("/")[2]) location.hash = "#/simulateur"; else render(); } }, y.name))),
     h("div", { class: "grid" }, card("span-7 static", x.name, "Répartition visée aujourd'hui", null, h("label", { class: "amount" }, h("span", {}, "Montant"), input, h("span", {}, "€")), out),
       card("span-5", "À lire avant", null, null, note("C'est la photo de la stratégie simulée, pas un conseil personnalisé : la décision d'investir, et le montant, restent les tiens."),
-        note(`Conditions simulées : ${eur(DATA.settings.fee)} par ordre, ${num(DATA.settings.slip_etf, 2)} % d'écart de prix (${num(DATA.settings.slip_btc, 1)} % sur le bitcoin). Dans l'application, on cherche le produit par son ISIN.`), x.history ? note(`Dans le passé, sa pire baisse a été de ${pct(x.history.max_dd, 0)} : 1 000 € seraient descendus vers ${eur(1000 * (1 + x.history.max_dd / 100))} avant de remonter.`) : note("Pas d'historique pour cette stratégie : prudence.")))];
+        note(`Conditions simulées : ${eur(DATA.settings.fee)} par ordre, ${num(DATA.settings.slip_etf, 2)} % d'écart de prix (${num(DATA.settings.slip_btc, 1)} % sur le bitcoin). Dans l'application, on cherche le produit par son ISIN.`), x.history ? note(`Dans le passé, sa pire baisse a été de ${pct(x.history.max_dd, 0)} : 1 000 € seraient descendus vers ${eur(1000 * (1 + x.history.max_dd / 100))} avant de remonter.`) : note("Pas d'historique pour cette stratégie : prudence.")), planCard(x))];
+}
+
+// Plan d'épargne : le même montant chaque mois pendant 5 ans, rejoué à toutes les dates de départ possibles.
+function planCard(x) {
+  const P = x.history && x.history.plan, R = bench().history && bench().history.plan;
+  if (!P || !R) return card("span-12 static", "Et si tu ajoutes chaque mois ?", null, null, note("Pas assez de passé pour répondre honnêtement avec cette stratégie."));
+  const box = h("div", {});
+  const draw = () => {
+    const m = Math.max(0, Number(ui.monthly) || 0), paid = m * P.deposits;
+    const row = (n, q, c) => h("tr", { class: c || "" }, h("td", {}, n), [q.worst, q.median, q.best].map((k) => h("td", { class: `r num ${tone(k - 1)}` }, eur(paid * k))));
+    box.replaceChildren(...[kv([["Versé en 5 ans", eur(paid)], ["Récupéré le plus souvent", eur(paid * P.median), tone(P.median - 1)], ["Récupéré dans le pire cas", eur(paid * P.worst), tone(P.worst - 1)], ["Départs perdants", `${P.lost} sur 100`]]),
+      x.benchmark ? null : h("div", { class: "table-wrap" }, h("table", { class: "tight" }, h("thead", {}, h("tr", {}, h("th", {}, "Après 5 ans"), h("th", { class: "r" }, "Pire"), h("th", { class: "r" }, "Souvent"), h("th", { class: "r" }, "Mieux"))), h("tbody", {}, row(x.name, P), row("S&P 500 gardé", R, "faint")))),
+      m > 0 && m < 25 ? note("Sous 25 € par mois, le moindre ordre à 1 € pèse lourd : ces montants sont un peu trop beaux.") : null].filter(Boolean));
+  };
+  draw();
+  return card("span-12 static", "Et si tu ajoutes chaque mois ?", `${P.n} départs différents rejoués depuis fin 2005, tout vendu et impôts payés à la fin`, null,
+    h("label", { class: "amount" }, h("span", {}, "Par mois"), h("input", { type: "number", inputmode: "decimal", min: "0", step: "10", value: ui.monthly, "aria-label": "Versement mensuel en euros", oninput: (e) => { ui.monthly = e.target.value; draw(); } }), h("span", {}, "€")), box,
+    note("Compté comme un plan d'épargne Trade Republic : achats sans frais d'ordre, 1 € quand la règle change. C'est du passé, pas une promesse."));
 }
 
 const filterBar = (key) => h("div", { class: "filters" }, [["all", "Toutes"], ...DATA.strategies.map((x) => [x.id, x.name])].map(([v, l]) => h("button", { class: ui[key] === v ? "on" : "", onclick: () => { ui[key] = v; render(); } }, l)));
@@ -377,7 +398,7 @@ function show(keep) {
   chrome();
   document.getElementById("seasonLabel").textContent = `${DATA.season.name} · argent fictif, marché réel`;
   document.getElementById("updated").textContent = `Mis à jour ${timeFr(DATA.generated_at)}`;
-  document.getElementById("statusDot").classList.toggle("bad", !DATA.health.ok);
+  document.getElementById("statusDot").classList.toggle("bad", !DATA.health.ok || silence() > 36);
   render(keep);
 }
 async function load() {

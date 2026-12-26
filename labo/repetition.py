@@ -1,7 +1,9 @@
 """Répétition générale avant de publier un changement du moteur : on part de l'état réel du robot (copie jetable), on fabrique la suite
 du marché, et on lance le vrai programme trois fois par jour. Rien n'est envoyé, aucun fichier du robot n'est touché.
 
-    python labo/repetition.py [graine] [jours] [-v]      # 14 jours par défaut ; 0 = jusqu'à la fin de la saison ; -v montre les messages"""
+    python labo/repetition.py [graine] [jours] [-v]      # 14 jours par défaut ; 0 = jusqu'à la fin de la saison ; -v montre les messages
+    python labo/repetition.py 1 14 --panne=2026-12-27:2026-12-30     # GitHub ne lance plus rien entre ces deux dates
+    python labo/repetition.py 1 14 --chance=0.3                      # seulement 3 passages sur 10 ont lieu"""
 import html
 import json
 import os
@@ -20,6 +22,7 @@ warnings.filterwarnings("ignore")
 ROOT = Path(__file__).resolve().parent.parent
 RUN = Path(os.environ.get("SOREL_REPETITION", Path(tempfile.gettempdir()) / "sorel_repetition"))
 args = [a for a in sys.argv[1:] if not a.startswith("-")]
+OPT = dict(a[2:].split("=", 1) for a in sys.argv[1:] if a.startswith("--") and "=" in a)
 SEED, DAYS = int(args[0]) if args else 1, int(args[1]) if len(args) > 1 else 14
 
 shutil.rmtree(RUN, ignore_errors=True)
@@ -67,6 +70,15 @@ def fake_post(url, headers=None, json=None, timeout=None, _dumps=json.dumps):
     return Reply(_dumps({"weights": w, "conviction": 60, "summary": "Réponse d'essai.", "main_risk": "essai"}))
 
 
+luck = np.random.default_rng(1000 + SEED)
+
+
+def down(ts) -> bool:
+    """Passage perdu : panne entre deux dates, ou malchance."""
+    a, b = (OPT.get("panne") or ":").split(":")
+    return bool(a and a <= ts.strftime("%Y-%m-%d") <= b) or luck.random() > float(OPT.get("chance", 1))
+
+
 sent, now = [], real.now
 llm.requests.post = fake_post
 report.send = lambda text, quiet=False: (sent.append((now, quiet, text)), True)[1]
@@ -74,7 +86,7 @@ known, day = len(store.read_jsonl(store.RUNS)), real.now.replace(hour=0, minute=
 while day <= stop:
     for h, m in ((1, 39), (3, 27), (12, 34)):
         now = day.replace(hour=h, minute=m)
-        if now <= real.now or now > stop:
+        if now <= real.now or now > stop or down(now):
             continue
         robot._market = lambda: data.Market(bars=future, now=now, hourly_btc=real.hourly_btc, repaired={})
         assert robot.main(["run"]) == 0

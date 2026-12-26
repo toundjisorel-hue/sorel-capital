@@ -37,11 +37,6 @@ for first in (300, 500, 1000, 5000):
     for i in ids:
         x = [life(i, s, 1260, first, 0, 1)[0] / first for s in range(i0, len(b.cal) - 1261, 126)]; out.append(f"{i} {100 * (np.median(x) ** .2 - 1):.1f} %")
     print(f"  {first:5d} € : " + ", ".join(out))
-print("2) 100 € au départ puis versement chaque mois, pendant 5 ans : argent récupéré net pour l'argent versé")
-for m in (50, 100, 200):
-    for fee, nm in ((1.0, "1 € par ordre"), (0.0, "plan d'épargne sans frais")):
-        out = []
-        for i in ids:
-            r = [life(i, s, 1260, 100, m, fee) for s in range(i0, len(b.cal) - 1261, 126)]; x = np.array([v / p for v, p in r])
-            out.append(f"{i} médiane ×{np.median(x):.2f}, pire ×{x.min():.2f}")
-        print(f"  {m:3d} €/mois, {nm:26s} (versé {r[0][1]:.0f} €) : " + " ; ".join(out))
+print("2) Le même montant chaque mois pendant 5 ans, comme un plan d'épargne sans frais d'achat : argent récupéré net pour l'argent versé")
+for m in (25, 50, 100, 500):
+    print(f"  {m:3d} €/mois : " + " ; ".join(f"{i} médiane ×{r['median']:.2f}, pire ×{r['worst']:.2f}" for i in ids for r in [backtest.plan(b, FULL[i], m)]))

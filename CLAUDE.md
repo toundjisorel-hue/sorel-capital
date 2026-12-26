@@ -23,6 +23,7 @@ Le propriétaire veut qu'on démonte le projet régulièrement, sans ménagement
 - Lire le carnet d'abord, choisir un angle **nouveau** (idées dans `docs/pistes.md`, à compléter), chercher ce qui ferait vraiment perdre de l'argent ou croire une chose fausse.
 - Ne jamais exécuter un ordre au prix du signal : décision à la clôture du jour J, exécution au plus tôt à la clôture de J+1 dans les tests (`EXEC` dans `labo/outils.py`).
 - Prouver par un test sur de vraies données (`labo/`, outils dans `labo/outils.py`). Une attaque sans test n'est pas une attaque.
+- Un résultat trop beau est d'abord une erreur : le recalculer par un autre chemin avant de l'écrire.
 - Dire la vérité, même quand elle fait mal. Une attaque repoussée se note aussi.
 - Ajouter une entrée : `id` suivant, `date`, `level` (haute, moyenne, basse), `status` (réparée, a résisté, ouverte, limite connue), `test`, `title`, `attack`, `result`, `action`. Phrases courtes, sans jargon.
 - Un vrai bug (chiffre faux, robot en panne) se répare tout de suite, avec un test qui l'aurait attrapé. Les améliorations d'affichage se publient le samedi.

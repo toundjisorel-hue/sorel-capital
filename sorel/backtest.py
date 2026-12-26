@@ -166,6 +166,46 @@ def five_years(b: Bench, dec: list, start: str = START) -> np.ndarray:
     return np.array([b.run(dec, day(i), day(i + 1260))["net_end"] for i in range(i0, len(b.cal) - 1261, 21)]) / config.CAPITAL
 
 
+def savings(b: Bench, dec: list, i0: int, monthly: float = 100.0, h: int = 1260) -> tuple[float, float]:
+    """Plan d'épargne : le même montant au départ puis chaque fin de mois, réparti selon les poids du moment (la part en attente reste sur
+    le compte rémunéré). Achats du plan sans frais d'ordre, comme chez Trade Republic, écart de prix compté ; un changement de règle coûte
+    1 € par ordre. Renvoie (argent net si tout est vendu, argent versé), timbre et impôts payés."""
+    from . import italia
+    from .broker import Book
+    book, paid, w = Book("plan", capital=monthly), monthly, [d for d in dec if d[0] < i0][-1][1]
+    changes, day = {i + 1: x for i, x in dec if i0 <= i < i0 + h}, lambda k: b.cal[k].strftime("%Y-%m-%d")
+
+    def invest(k: int, money: float):
+        for a, share in {**w, "cash": 1 - sum(w.values())}.items():
+            if share * money > 0.01 and b.px[a][k] == b.px[a][k]:
+                fee = book._buy(a, share * money, float(b.px[a][k]), day(k), "", "").fee
+                book.cash += fee                                # le plan d'épargne ne paie pas d'ordre
+    invest(i0, monthly)
+    for k in sorted(set(changes) | {m + 1 for m in b.month_ends if i0 <= m < i0 + h}):
+        if k in changes:
+            w = changes[k]
+            need = set(w) | set(book.positions) | {"cash"}
+            prices = {a: float(b.px[a][k]) for a in need if b.px[a][k] == b.px[a][k]}
+            book.rebalance({a: v for a, v in w.items() if a in prices}, prices, day(k), "", {a: "" for a in need})
+        if k - 1 in b.month_ends:
+            duty = sum(p["qty"] * b.px[a][k] for a, p in book.positions.items() if a != "cash") * config.TAX["bollo"] / 12
+            book.cash += monthly - duty
+            paid += monthly
+            invest(k, max(0.0, book.cash))
+    z = i0 + h
+    value = book.cash + sum(p["qty"] * b.px[a][z] for a, p in book.positions.items())
+    lots = [(config.ASSETS[a]["tax"], p["qty"] * (b.px[a][z] - p["avg"])) for a, p in book.positions.items()]
+    return float(value - italia.latent(lots, sum(c[1] for c in book.tax["carry"]), sum(c[1] for c in book.tax["carry_btc"]))), paid
+
+
+def plan(b: Bench, dec: list, monthly: float = 100.0, start: str = START) -> dict:
+    """Le même plan d'épargne de 5 ans, commencé à toutes les dates possibles (une par mois)."""
+    r = [savings(b, dec, i, monthly) for i in range(int(b.cal.searchsorted(pd.Timestamp(start))), len(b.cal) - 1261, 21)]
+    x = np.array([v / p for v, p in r])
+    return {"n": len(x), "deposits": round(float(np.median([p for _, p in r])) / monthly), "worst": round(float(x.min()), 3), "median": round(float(np.median(x)), 3),
+            "best": round(float(x.max()), 3), "lost": round(float((x < 1).mean() * 100))}
+
+
 def bubble(hist: dict[str, pd.DataFrame], parts: list[dict]) -> dict | None:
     """Pire chute dans l'éclatement de la bulle Internet, en dollars, sans frais ni impôt. Le bitcoin n'existait pas : sa part attend."""
     cal = hist["^GSPC"]["1998":"2010"].index
@@ -279,6 +319,7 @@ def main(hist: dict[str, pd.DataFrame] | None = None) -> dict:
             item["five"] = {"n": len(five), "ahead": None if s.get("benchmark") else round(float((five > ref5).mean() * 100)),
                             "worst": round((float(five.min()) ** .2 - 1) * 100, 1), "median": round((float(np.median(five)) ** .2 - 1) * 100, 1),
                             "lost": round(float((five < 1).mean() * 100))}
+            item["plan"] = plan(b, dec)
             out["strategies"][s["id"]]["since_2018"] = {k: v for k, v in summary(b.run(dec, BTC_START)).items() if k in ("net_cagr", "max_dd")}
         log.info("%s : %s", s["id"], {k: out["strategies"][s["id"]][k] for k in ("net_cagr", "max_dd", "orders_per_year")})
     ref = b.run(b.mix(config.strategy(config.BENCHMARK)["parts"]), BTC_START)

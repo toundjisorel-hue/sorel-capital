@@ -460,6 +460,7 @@ def test_historique_publie_coherent():
             continue
         x = h["strategies"][c["id"]]
         assert x["net_cagr"] > 0 > x["max_dd"] and (c["id"] == "bitcoin" or x["five"]["n"] > 150)
+        assert c["id"] == "bitcoin" or (x["plan"]["n"] > 150 and .8 < x["plan"]["worst"] <= x["plan"]["median"] <= x["plan"]["best"] < 2.5)
         assert x["one_day"] <= -20 and (c.get("benchmark") or x["weekend"]["max_dd"] <= x["max_dd"] + 0.1)      # suivre le week-end seulement protège moins
     assert h["strategies"]["moteur"]["one_day"] == pytest.approx(2 * h["strategies"]["sp500"]["one_day"], abs=.2)
     kinds = {c["id"]: verdict.role(h["strategies"][c["id"]], h["strategies"]["sp500"])[0] for c in config.STRATEGIES if c["kind"] != "ai" and not c.get("benchmark")}
@@ -481,6 +482,27 @@ def test_le_passe_ne_vend_jamais_au_prix_du_signal():
 def test_suivi_du_week_end():
     b = type("B", (), {"cal": pd.bdate_range("2026-01-05", periods=15)})()
     assert backtest.weekend(b, [(1, {"or": 1}), (2, {"sp500": 1}), (7, {}), (14, {"or": 1})]) == [(4, {"sp500": 1}), (9, {})]
+
+
+def test_plan_d_epargne_ne_cree_pas_d_argent():
+    """Prix immobiles : on récupère l'argent versé, moins l'écart de prix et le timbre. Jamais plus."""
+    cal = pd.bdate_range("2010-01-04", periods=1500)
+    s = pd.Series(range(len(cal)), index=cal)
+    b = type("B", (), {"cal": cal, "px": {a: np.full(len(cal), 100.0) for a in config.ASSETS},
+                       "month_ends": set(int(v) for v in s.groupby([cal.year, cal.month]).max())})()
+    value, paid = backtest.savings(b, [(0, {"sp500": .6, "or": .3}), (700, {"or": .3}), (900, {"sp500": .6, "or": .3})], 10, 100.0)
+    assert paid == 100 * len([m for m in b.month_ends if 10 <= m < 1270]) + 100 and .98 * paid < value < paid
+
+
+def test_robot_muet_est_signale():
+    """GitHub ne lance plus rien pendant trois jours : au réveil, tous les passages des 24 h suivantes le disent, puis plus rien."""
+    from sorel.__main__ import _silence
+    st = {"last_run": at("2026-12-28", 4).isoformat()}
+    assert _silence({}, at("2026-12-28", 4)) is None and _silence(dict(st), at("2026-12-29", 3)) is None
+    text = _silence(st, at("2026-12-31", 4))
+    assert "du 28/12" in text and "au 31/12" in text
+    st["last_run"] = at("2026-12-31", 4).isoformat()
+    assert _silence(st, at("2026-12-31", 14)) == text and _silence(st, at("2027-01-01", 5)) is None
 
 
 def test_carnet_des_attaques():

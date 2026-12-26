@@ -128,8 +128,8 @@
   "test": "labo/a06_petits_montants.py",
   "title": "Et avec un petit budget ?",
   "attack": "Les tests partent de 5 000 €. On recommence avec 300 € et avec 100 € par mois.",
-  "result": "Avec 300 €, Sorel 2027 fait 10,2 % par an au lieu de 10,8 %. Avec 100 € par mois pendant 5 ans (6 100 € versés), on récupère net 1,28 fois l'argent versé en général, 1,19 fois dans le pire cas (1,04 pour le S&P 500).",
-  "action": "Les frais ne cassent pas le projet. À ajouter au simulateur : le versement mensuel."
+  "result": "Avec 300 €, Sorel 2027 fait 10,2 % par an au lieu de 10,8 %. Avec 100 € par mois pendant 5 ans (6 100 € versés), on récupère net 1,32 fois l'argent versé en général et 1,16 fois dans le pire cas. Le S&P 500 gardé fait aussi 1,32 en général, mais 1,00 dans le pire cas.",
+  "action": "Les frais ne cassent pas le projet. Le versement mensuel est maintenant dans le simulateur, avec ton propre montant."
  },
  {
   "id": 13,
@@ -163,5 +163,38 @@
   "attack": "En vrai, on oublie, on travaille, on dort. On a rejoué vingt ans avec des ordres en retard de 1 à 10 séances, puis suivis le week-end seulement.",
   "result": "Sorel 2027 gagne encore entre 9,5 et 10,6 % par an, mais sa pire chute passe de 26 % à 36 %. Le S&P ×2 filtré suivi le week-end tombe à 8,1 % par an, moins que le S&P 500 gardé (9,5 %). Le bitcoin filtré peut tomber à 0,6 %.",
   "action": "En réel, l'ordre doit partir le matin qui suit le signal. Bonne nouvelle : cela fait 2 à 4 ordres par an pour Sorel et Turbo. À construire avant l'argent réel : une alerte sonore à 8 h ces jours-là."
+ },
+ {
+  "id": 16,
+  "date": "2026-12-26",
+  "level": "moyenne",
+  "status": "a résisté",
+  "test": null,
+  "title": "Et si les impôts changent au 1er janvier ?",
+  "attack": "L'Italie vote sa loi de finances 2027 ces jours-ci. Un seul taux modifié fausserait tous les chiffres affichés.",
+  "result": "D'après la presse spécialisée, rien ne change pour nous : 26 % sur les ETF, 12,5 % sur les obligations d'État, 33 % sur le bitcoin, timbre à 0,2 %. La taxe sur les achats d'actions italiennes double, mais elle ne touche pas les ETF.",
+  "action": "Le texte doit encore passer au Sénat. À revérifier sur le texte officiel en janvier."
+ },
+ {
+  "id": 17,
+  "date": "2026-12-26",
+  "level": "haute",
+  "status": "réparée",
+  "test": "labo/repetition.py",
+  "title": "Et si le robot s'arrête ?",
+  "attack": "On a coupé le robot trois jours, puis neuf jours, puis supprimé sept passages sur dix, en pleine première semaine.",
+  "result": "Les premiers ordres sont toujours passés au vrai prix d'ouverture du 28/12 et les comptes sont justes. Mais personne n'était prévenu du silence. En réel, un ordre serait parti en retard sans que tu le saches.",
+  "action": "Après 36 heures sans nouvelles, le dashboard l'affiche en grand, même si le robot est mort. À son réveil, il le dit aussi sur Telegram."
+ },
+ {
+  "id": 18,
+  "date": "2026-12-26",
+  "level": "moyenne",
+  "status": "a résisté",
+  "test": "labo/a12_etiquettes.py",
+  "title": "Les étiquettes tiennent-elles à un détail ?",
+  "attack": "Les verdicts reposent sur trois seuils choisis par nous. On a essayé 100 réglages voisins.",
+  "result": "S&P ×2 filtré et Les 3 plus forts gardent leur étiquette 100 fois sur 100, Turbo 75 fois, Sorel 2027 60 fois. Quand Sorel change, c'est pour mieux : « Gagne et protège ». Quand Turbo change, c'est vers « À petite dose ».",
+  "action": "Seuils figés lundi à 9 h. Turbo est le verdict le plus fragile des bons : à lire avec prudence."
  }
 ]

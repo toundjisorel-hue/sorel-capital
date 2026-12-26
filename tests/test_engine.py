@@ -302,12 +302,27 @@ def test_timbre_preleve_une_fois_par_trimestre():
     assert len(t) == 1 and float(t[0]["amount"]) == pytest.approx(5000 * .002 * 90 / 365, rel=.1)
 
 
-def test_fin_de_saison_plus_aucune_decision():
-    m0 = market(at("2026-12-28"), special={"SPY": drop_after("2027-03-02", .8)})
-    state, m = play(m0, ["2026-12-27", "2026-12-28", "2027-02-26"])
-    n = len(store.read_trades())
-    state, m = play(m0, ["2027-03-02", "2027-03-03"], state)
+def test_fin_de_saison_tout_est_fige():
+    """Après le dernier jour : aucun ordre, aucun timbre, et un krach en mars ne change plus ni valeur ni verdict."""
+    crash = {t: drop_after("2027-03-02", .5) for t in ("SPY", "SXR8.DE", "DBPG.DE", "PPFB.DE")}
+    m0 = market(at("2026-12-28"), special=crash)
+    store.save_json(store.HISTORY, HIST)
+    state, m = play(m0, ["2026-12-27", "2026-12-28", "2027-02-26", "2027-03-01"])
+    n, before = len(store.read_trades()), dashboard.build(state, m)
+    state, m = play(m0, ["2027-03-02", "2027-03-31"], state)
+    after = dashboard.build(state, m)
     assert len(store.read_trades()) == n and all(s["pending"] is None for s in state["strategies"].values())
+    assert after["as_of"] == before["as_of"] == "2027-02-26" and store.read_equity()["date"].max() == "2027-02-26"
+    pick = lambda d: [(s["id"], s["equity"], s["net"], s["verdict"]["label"]) for s in d["strategies"]]
+    assert pick(after) == pick(before) and after["season"]["status"] == "terminée" and after["strategies"][0]["verdict"]["final"]
+
+
+def test_ordre_du_dernier_vendredi_jamais_execute_apres_la_fin():
+    m0 = market(at("2026-12-28"), special={"SPY": drop_after("2027-02-26", .8)})
+    state, _ = play(m0, ["2026-12-27", "2026-12-28", "2027-02-26"])
+    assert state["strategies"]["sorel"]["pending"]
+    play(m0, ["2027-03-01", "2027-03-02"], state)
+    assert not [t for t in store.read_trades() if t["date"] > config.SEASON["end"]]
 
 
 # ---------------------------------------------------------------- règles

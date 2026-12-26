@@ -72,9 +72,9 @@ class Market:
         return None if df.empty else df.iloc[-1]
 
     def sessions(self, start: str) -> list[str]:
-        """Séances de Xetra terminées depuis `start`."""
+        """Séances de Xetra terminées depuis `start`, jusqu'au dernier jour de la saison : après, tout est figé."""
         df = self.completed(config.CALENDAR)
-        return [d.strftime("%Y-%m-%d") for d in df.index if d >= pd.Timestamp(start)]
+        return [d.strftime("%Y-%m-%d") for d in df.index if pd.Timestamp(start) <= d <= pd.Timestamp(config.SEASON["end"])]
 
     # ------------------------------------------------------------------ prix des produits, en euros
     def open_price(self, asset: str, day: str) -> tuple[float, str] | None:

@@ -81,7 +81,7 @@ def _dividends(sid: str, st: dict, book: Book, market: Market, now: datetime, re
         df = market.bars.get(config.ASSETS[a]["ticker"])
         if df is None:
             continue
-        for ts, row in df[(df["Dividends"] > 0) & (df.index >= pd.Timestamp(horizon))].iterrows():
+        for ts, row in df[(df["Dividends"] > 0) & (df.index >= pd.Timestamp(horizon)) & (df.index <= pd.Timestamp(config.SEASON["end"]))].iterrows():
             day = ts.strftime("%Y-%m-%d")
             key = f"{a}:{day}"
             if key in seen:
@@ -158,7 +158,8 @@ def _quarter_ends(after: str, before: str) -> list[str]:
 
 def _stamp_duty(state: dict, market: Market, res: DayResult, now: datetime, ledger: list[dict]):
     """Impôt de timbre : 0,2 % par an de la valeur des titres, prélevé à la fin de chaque trimestre écoulé."""
-    today, start = now.astimezone(ROME).date().isoformat(), config.SEASON["start"]
+    start, end = config.SEASON["start"], date.fromisoformat(config.SEASON["end"])
+    today = min(now.astimezone(ROME).date(), end + timedelta(days=1)).isoformat()
     rows = ledger + [f.row() for f in res.fills]
     for sid, st in state["strategies"].items():
         for q in _quarter_ends(st.get("bollo_until", start), today):

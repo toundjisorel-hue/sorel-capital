@@ -1,7 +1,7 @@
 {
  "created": "2026-12-26T01:32:44+00:00",
- "last_run": "2026-12-26T03:26:34+00:00",
- "runs": 4,
+ "last_run": "2026-12-26T04:50:57+00:00",
+ "runs": 5,
  "season": {
   "end": "2027-02-28",
   "id": "2027",
@@ -36,6 +36,7 @@
     "targets": {}
    },
    "quarter": "2026-T4",
+   "rev": 1,
    "targets": {}
   },
   "ia": {
@@ -147,6 +148,7 @@
     "targets": {}
    },
    "quarter": "2026-T4",
+   "rev": 1,
    "targets": {}
   },
   "rotation": {
@@ -218,6 +220,7 @@
     }
    },
    "quarter": "2026-T4",
+   "rev": 1,
    "targets": {
     "or": 0.3,
     "sp500": 0.3
@@ -250,6 +253,7 @@
     }
    },
    "quarter": "2026-T4",
+   "rev": 1,
    "targets": {
     "sp500": 1.0
    }
@@ -273,18 +277,19 @@
    "last_decision": "2026-12-24",
    "lights": {
     "bitcoin": false,
-    "nasdaq": false
+    "sp500": false
    },
    "pending": {
-    "created": "2026-12-26T01:32:44+00:00",
+    "created": "2026-12-26T04:50:57+00:00",
     "eligible": "2026-12-28",
-    "reason": "Départ : 20 % Nasdaq-100, 30 % Or, gardés. Tendance pas encore bonne sur Nasdaq-100 (1,1 % en dessous de sa moyenne 200 jours, il faut 3 % au-dessus) : 40 % en attente sur le compte rémunéré. Entrée sur Nasdaq ×2 s'il monte encore de 4,2 %. Tendance pas encore bonne sur Bitcoin (28,2 % en dessous de sa moyenne 200 jours, il faut 5 % au-dessus) : 10 % en attente sur le compte rémunéré. Entrée sur Bitcoin s'il monte encore de 46,3 %.",
+    "reason": "Règle corrigée avant le départ : 20 % Nasdaq-100, 30 % Or, gardés. Tendance pas encore bonne sur S&P 500 (0,4 % au-dessus de sa moyenne 200 jours, il faut 3 % au-dessus) : 40 % en attente sur le compte rémunéré. Entrée sur S&P 500 ×2 s'il monte encore de 2,6 %. Tendance pas encore bonne sur Bitcoin (28,2 % en dessous de sa moyenne 200 jours, il faut 5 % au-dessus) : 10 % en attente sur le compte rémunéré. Entrée sur Bitcoin s'il monte encore de 46,3 %.",
     "targets": {
      "nasdaq": 0.2,
      "or": 0.3
     }
    },
    "quarter": "2026-T4",
+   "rev": 2,
    "targets": {
     "nasdaq": 0.2,
     "or": 0.3
@@ -293,7 +298,7 @@
  },
  "telegram": {
   "status": "envoyé sans son",
-  "ts": "2026-12-26T01:32:44+00:00"
+  "ts": "2026-12-26T04:50:57+00:00"
  },
  "unsent": false,
  "version": 4

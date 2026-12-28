@@ -20,6 +20,7 @@ Angles pas encore testés, à piocher et à compléter. Une piste traitée sort 
 - **Lisibilité** : un débutant comprend-il la page Vue en 30 secondes ? Chasser les mots difficiles.
 
 ## La machine
+- **Page de fin de saison** : la carte « Ce soir » et les mots « pour l'instant » n'ont plus de sens une fois les verdicts définitifs. À revoir avant décembre 2027.
 - **Veilleur extérieur** : si GitHub s'arrête, seule la page le dit. En réel, il faut un deuxième système qui prévient sur le téléphone.
 - **Vieillissement** : versions des dépendances figées, avertissement Node 20 des actions GitHub.
 - **Vie privée** : tout ce que le dépôt public montre (fichiers, historique, journaux d'exécution).

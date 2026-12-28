@@ -20,12 +20,12 @@ Saison 2027 : du 28/12/2026 au 31/12/2027 (prolongée de deux mois à un an par 
 3. `git pull --rebase` puis un seul commit clair en français, et `git push origin HEAD:main`. Vérifier ensuite que le passage suivant du robot est vert.
 
 ## Les attaques
-Le propriétaire veut qu'on démonte le projet régulièrement, sans ménagement, pour qu'il progresse. Le carnet est `docs/attaques.json`, affiché sur la page « Attaques » du dashboard.
+Le propriétaire veut qu'on démonte le projet une fois par semaine, le dimanche soir, sans ménagement, pour qu'il progresse. Session courte : son quota est partagé avec d'autres projets. Le carnet est `docs/attaques.json`, affiché sur la page « Attaques » du dashboard.
 - Lire le carnet d'abord, choisir un angle **nouveau** (idées dans `docs/pistes.md`, à compléter), chercher ce qui ferait vraiment perdre de l'argent ou croire une chose fausse.
 - Ne jamais exécuter un ordre au prix du signal : décision à la clôture du jour J, exécution au plus tôt à la clôture de J+1 dans les tests (`EXEC` dans `labo/outils.py`).
 - Prouver par un test sur de vraies données (`labo/`, outils dans `labo/outils.py`). Une attaque sans test n'est pas une attaque.
 - Un résultat trop beau est d'abord une erreur : le recalculer par un autre chemin avant de l'écrire.
 - Dire la vérité, même quand elle fait mal. Une attaque repoussée se note aussi.
 - Ajouter une entrée : `id` suivant, `date`, `level` (haute, moyenne, basse), `status` (réparée, a résisté, ouverte, limite connue), `test`, `title`, `attack`, `result`, `action`. Phrases courtes, sans jargon.
-- Un vrai bug (chiffre faux, robot en panne) se répare tout de suite, avec un test qui l'aurait attrapé. Les améliorations d'affichage se publient le samedi.
+- Un vrai bug (chiffre faux, robot en panne) se répare tout de suite, avec un test qui l'aurait attrapé. Les améliorations d'affichage se publient avec l'attaque de la semaine.
 - Une idée de stratégie attend la prochaine date d'entrée (1er avril, 1er juillet, 1er octobre). Elle doit tenir sur des périodes et des pays jamais vus, impôts italiens payés, et être achetable en Italie (Trade Republic).

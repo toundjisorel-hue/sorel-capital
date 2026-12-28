@@ -18,7 +18,7 @@ Des stratégies d'investissement testées avec de l'**argent fictif**, sur le **
 
 ## Les attaques
 
-Le projet est attaqué exprès, plusieurs fois par mois au moins, sur de vraies données : `docs/attaques.json` tient le carnet (page « Attaques » du
+Le projet est attaqué exprès une fois par semaine, sur de vraies données : `docs/attaques.json` tient le carnet (page « Attaques » du
 dashboard) et `labo/` contient les tests. Les règles de travail sont dans `CLAUDE.md`.
 
 ## Les stratégies (5 000 € fictifs chacune)

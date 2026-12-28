@@ -164,6 +164,7 @@ def run_day(state: dict, market: Market, decide_ai=None, ledger: list[dict] | No
             st["pending"] = {"targets": dict(dec.targets), "reason": dec.reason, "created": now.isoformat(timespec="seconds"),
                              "eligible": eligible_day(now)}
     _stamp_duty(state, market, res, now, ledger or [])
+    state["season"] = dict(config.SEASON)
     state["version"], state["runs"] = 4, state.get("runs", 0) + 1
     state["last_run"] = now.isoformat(timespec="seconds")
     return res

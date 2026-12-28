@@ -3,7 +3,7 @@
 Angles pas encore testés, à piocher et à compléter. Une piste traitée sort de cette liste et entre dans `attaques.json`.
 
 ## Avant l'argent réel
-- **Alerte du matin** : un message Telegram sonore à 8 h, seulement le jour où un ordre doit partir (attaque 15). À construire avant mars.
+- **Alerte du matin** : un message Telegram sonore à 8 h, seulement le jour où un ordre doit partir (attaque 15). À construire avant janvier 2028.
 - **Produit indisponible** : le S&P 500 ×2 disparaît du catalogue ou ferme. Quel remplaçant, quel coût, quel impôt ?
 - **Impôts 2027** : relire chaque taux de `sorel/config.py` dans la loi publiée en Gazzetta Ufficiale (début janvier) et sur le site de l'Agenzia delle Entrate.
 - **Heure de l'ordre** : 9 h contre 10 h ou 15 h 30. Quel écart de prix réel sur les produits peu échangés ?
@@ -24,6 +24,7 @@ Angles pas encore testés, à piocher et à compléter. Une piste traitée sort 
 - **Vieillissement** : versions des dépendances figées, avertissement Node 20 des actions GitHub.
 - **Vie privée** : tout ce que le dépôt public montre (fichiers, historique, journaux d'exécution).
 
-## Pour la saison suivante
+## Pour les dates d'entrée (1er avril, 1er juillet, 1er octobre)
+- **Entrée en cours de saison** : le moteur doit accepter une stratégie avec son propre départ (capital, courbe, classement à dates égales). À préparer avant le 1er avril.
 - Une stratégie vraiment différente du S&P 500, achetable en Italie, qui tient sur des périodes et des pays jamais vus.
 - Moins de levier quand le marché est très agité : la perte d'un krach en un jour baisse-t-elle sans tuer le gain ?

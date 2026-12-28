@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import math
 import os
 from datetime import date
@@ -9,11 +10,13 @@ from pathlib import Path
 
 import numpy as np
 
-from . import config, signals, store, verdict
+from . import config, luck, signals, store, verdict
 from .broker import Book
 from .data import ROME, Market
 from .engine import closes, next_open, orders_from
 from .valuation import day_before
+
+logger = logging.getLogger("sorel")
 
 
 def _r(x, n=2):
@@ -78,13 +81,24 @@ def _attacks() -> list[dict]:
         return []
 
 
+def _luck(cfg: dict, s: dict, market: Market, trades: list[dict], day: str) -> dict | None:
+    """Test de chance des gérants IA. Un calcul en panne n'arrête jamais le robot : la case reste vide."""
+    if cfg["kind"] != "ai":
+        return None
+    try:
+        return luck.test(market, trades, {p["d"]: p["v"] for p in s["series"]}, cfg["id"], config.AI[cfg["profile"]]["universe"], day)
+    except Exception as e:
+        logger.warning("Test de chance impossible pour %s (%s)", cfg["id"], type(e).__name__)
+        return None
+
+
 def build(state: dict, market: Market, errors: list[str] | None = None) -> dict:
     now, season = market.now, _season(market)
     sessions = market.sessions(config.SEASON["start"])
     day = sessions[-1] if sessions else (market.last_date(config.CALENDAR) or config.SEASON["start"])
     prices = closes(market, day)
     eq, trades = store.read_equity(), store.read_trades()
-    journal = store.read_jsonl(store.JOURNAL, last=400)
+    journal = store.read_jsonl(store.JOURNAL, last=4000)
     history = store.load_json(store.HISTORY, {}) or {}
     over = season["status"] == "terminée"
 
@@ -132,6 +146,7 @@ def build(state: dict, market: Market, errors: list[str] | None = None) -> dict:
 
     bench = next(s for s in strategies if s["benchmark"])
     for cfg, s in zip(config.STRATEGIES, strategies):
+        s["luck"] = _luck(cfg, s, market, trades, day)
         s["vs_bench"] = _r(s["pnl_pct"] - bench["pnl_pct"])
         s["verdict"] = verdict.strategy_verdict(cfg, s, bench["pnl_pct"], history, len(sessions), over)
     ranked = sorted((s for s in strategies if not s["benchmark"]), key=lambda s: -s["net_pct"])     # à égalité : ordre des réglages

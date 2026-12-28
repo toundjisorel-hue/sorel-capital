@@ -19,7 +19,7 @@
   "title": "Deux mois ne prouvent presque rien",
   "attack": "Sur les 5 257 périodes de deux mois depuis fin 2005, la meilleure stratégie sur la durée arrive-t-elle en tête ?",
   "result": "Seulement 14 fois sur 100, moins que le hasard (20). Or l'ancien verdict de certaines stratégies dépendait d'un duel de deux mois contre le S&P 500.",
-  "action": "Le verdict vient maintenant du passé long. Les deux mois en direct servent à vérifier que tout se comporte normalement, jamais à désigner un gagnant."
+  "action": "Le verdict vient maintenant du passé long. Et la saison dure désormais toute l'année 2027, au lieu de deux mois."
  },
  {
   "id": 3,
@@ -207,5 +207,16 @@
   "attack": "Tous nos prix viennent d'une seule source. On l'a comparée à la Banque centrale européenne, à la Bourse allemande et aux échanges heure par heure.",
   "result": "Yahoo se trompe vraiment parfois : +16 % affichés pendant une journée le 24/10/2025, et deux prix faux de 7 % la semaine dernière. Mais sur 65 673 journées vérifiées, les 26 journées impossibles n'avaient aucun échange, et le robot jette déjà ces journées-là. Le S&P 500 du 23/12 est bien à 742,70 €, comme sur le site de la Bourse allemande.",
   "action": "Rien à changer dans le robot. Cinq jours d'euro-dollar faux en 2008 sont retirés du passé : les gains et les pires chutes des stratégies ne bougent pas, seule la pire chute de quelques actifs est un peu corrigée."
+ },
+ {
+  "id": 20,
+  "date": "2026-12-28",
+  "level": "haute",
+  "status": "limite connue",
+  "test": "labo/a14_un_an.py",
+  "title": "Et un an, est-ce assez ?",
+  "attack": "La saison passe de deux mois à un an. On a mesuré, sur 21 ans, ce qu'une année prouve vraiment.",
+  "result": "Mieux que deux mois, mais pas assez pour désigner un gagnant : la meilleure stratégie sur la durée est en tête 17 fois sur 100 après un an, contre 14 après deux mois et 32 après cinq ans. Sorel 2027 perd de l'argent une année sur cinq ; sa pire année est de −20,6 %.",
+  "action": "L'année sert à éprouver la machine, la discipline et les gérants IA. Pour être retenue, une IA devra battre le S&P 500 gardé et 95 portefeuilles sur 100 tirés au sort. Règle écrite avant le départ."
  }
 ]

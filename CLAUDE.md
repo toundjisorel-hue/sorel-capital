@@ -1,10 +1,11 @@
 # Sorel Capital : règles du projet
 
 Championnat de stratégies d'investissement en **argent fictif**, sur le **vrai marché**, avec des produits achetables depuis l'Italie. Le propriétaire débute en Bourse et en GitHub.
-Saison 2027 : du 28/12/2026 au 28/02/2027. But : savoir ce qui vaut le coup avant d'investir pour de vrai. Tout s'écrit en français simple.
+Saison 2027 : du 28/12/2026 au 31/12/2027 (prolongée de deux mois à un an par le propriétaire le 28/12/2026, avant le premier ordre). Aucun argent réel avant 2028. But : savoir ce qui vaut le coup avant d'investir pour de vrai. Tout s'écrit en français simple.
 
-## Ce qui ne bouge jamais pendant la saison (du 28/12/2026 à 9 h au 28/02/2027)
+## Ce qui ne bouge jamais pendant la saison (du 28/12/2026 à 9 h au 31/12/2027)
 - Les stratégies, leurs poids et leurs seuils (`sorel/config.py`), les frais, les impôts et les règles de verdict (`sorel/verdict.py`). Sinon le test ne prouve plus rien.
+- Une **nouvelle** stratégie peut entrer le 1er avril, le 1er juillet ou le 1er octobre 2027, avec 5 000 € fictifs et sa propre date de départ, sans toucher aux huit premières.
 - Les fichiers du robot : `data/state.json`, `data/2027/*` (sauf `historique.json`), `site/index.html`, `site/data/`. Seul le robot les écrit.
 - Le workflow `.github/workflows/`.
 
@@ -27,4 +28,4 @@ Le propriétaire veut qu'on démonte le projet régulièrement, sans ménagement
 - Dire la vérité, même quand elle fait mal. Une attaque repoussée se note aussi.
 - Ajouter une entrée : `id` suivant, `date`, `level` (haute, moyenne, basse), `status` (réparée, a résisté, ouverte, limite connue), `test`, `title`, `attack`, `result`, `action`. Phrases courtes, sans jargon.
 - Un vrai bug (chiffre faux, robot en panne) se répare tout de suite, avec un test qui l'aurait attrapé. Les améliorations d'affichage se publient le samedi.
-- Une idée de stratégie attend la saison suivante. Elle doit tenir sur des périodes et des pays jamais vus, impôts italiens payés, et être achetable en Italie (Trade Republic).
+- Une idée de stratégie attend la prochaine date d'entrée (1er avril, 1er juillet, 1er octobre). Elle doit tenir sur des périodes et des pays jamais vus, impôts italiens payés, et être achetable en Italie (Trade Republic).

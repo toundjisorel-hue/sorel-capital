@@ -1,9 +1,11 @@
-"""Verdicts, selon des règles fixées avant le départ de la saison (26/12/2026) et identiques pour tout le monde.
+"""Verdicts, selon des règles fixées avant le départ de la saison (28/12/2026, 9 h) et identiques pour tout le monde.
 
 Stratégies : le passé décide, avec deux questions. Rapporte-t-elle plus que le S&P 500 gardé (devant plus d'une fois sur deux sur
 des périodes de 5 ans, impôts payés) ? Protège-t-elle (pire chute connue, bulle de 2000 comprise, réduite d'au moins un tiers, sans
-sacrifier plus d'un point de gain par an) ? Le direct ne sert qu'à vérifier qu'elle se comporte normalement : sur deux mois, un
-duel contre le S&P 500 relève presque du hasard, il ne change donc jamais un verdict.
+sacrifier plus d'un point de gain par an) ? Le direct ne sert qu'à vérifier qu'elle se comporte normalement : même sur un an, la
+meilleure stratégie de vingt ans n'est en tête que 17 fois sur 100, un duel contre le S&P 500 ne change donc jamais un verdict.
+Gérants IA : ils n'ont aucun passé, seule l'année en direct les juge. « À petite dose » s'ils battent le S&P 500 gardé ET 95 portefeuilles
+sur 100 tirés au sort (`luck.py`) ; « À écarter » s'ils font moins bien que la moitié des tirages ou chutent de plus de 25 % ; sinon « À prolonger ».
 Actifs : trois feux simples (tendance, force sur 12 mois, élan sur 3 mois)."""
 from __future__ import annotations
 
@@ -15,6 +17,8 @@ from .strategies import fr
 ROLES = {"double": ("Gagne et protège", "up", "Vaut le coup", "up"), "bouclier": ("Protège", "blue", "Bon bouclier", "blue"),
          "moteur": ("Gagne plus", "warn", "À petite dose", "warn"), "faible": ("Passé faible", "down", "À écarter", "down"),
          "court": ("Passé trop court", "", "À prolonger", "warn"), None: ("Sans passé", "", "À prolonger", "warn")}
+AI_DROP, SKILL, LUCK = 25.0, 95, 50      # gérants IA : chute éliminatoire, part des tirages à battre pour convaincre, et pour ne pas être écarté
+PROVISIONAL = 63                         # trois mois de Bourse avant d'afficher un verdict provisoire
 
 
 def pct(x: float, d: int = 1) -> str:
@@ -79,29 +83,40 @@ def strategy_verdict(cfg: dict, live: dict, bench_pct: float, history: dict, ses
                            "text": f"{bt['trades']} trades en tout. Sans le meilleur, elle passe de {pct(bt['with'])} à {pct(bt['without'])} par an, avant frais et impôts."})
     else:
         checks.append({"title": "Son passé", "ok": None, "mid": False,
-                       "text": "Aucun historique honnête possible : une IA connaît déjà la suite de l'histoire. Deux mois ne suffiront pas à la juger."})
+                       "text": "Aucun historique honnête possible : une IA connaît déjà la suite de l'histoire. Seule l'année en direct la juge."})
+        k = live.get("luck")
+        checks.append({"title": "Choisit-elle mieux que le hasard ?", "ok": None if not k or LUCK <= k["beaten"] < SKILL else k["beaten"] >= SKILL, "mid": bool(k) and LUCK <= k["beaten"] < SKILL,
+                       "text": (f"Elle bat {k['beaten']} portefeuilles sur 100 tirés au sort, avec les mêmes poids et les mêmes dates. " if k else
+                                "On la compare à 1 000 portefeuilles tirés au sort, avec les mêmes poids et les mêmes dates. ") +
+                               f"Il faut en battre {SKILL} sur 100 pour parler de talent ; sous {LUCK}, on l'écarte."})
     below = above = False
     if z:
         below, above = pnl < z[0], pnl > z[1]
         checks.append({"title": "Sa zone normale", "ok": not below, "mid": False,
                        "text": f"Après {sessions} séance{'s' if sessions > 1 else ''}, elle finit 8 fois sur 10 entre {pct(z[0])} et {pct(z[1])}. "
                                f"Aujourd'hui : {pct(pnl, 2)}."})
-    limit = abs(h["max_dd"]) / 2 if h else 15.0
+    limit = abs(h.get("year_dd", h["max_dd"])) if h else AI_DROP      # stratégies : la baisse que 95 années sur 100 n'ont pas dépassée
     dd_ok = abs(dd) <= limit
     if sessions:
         checks.append({"title": "Sa pire baisse en direct", "ok": dd_ok, "mid": False,
-                       "text": f"{pct(dd, 1) if dd else '0 %'} pour l'instant ; au-delà de −{fr(limit, 0)} %, son verdict est repoussé."})
+                       "text": f"{pct(dd, 1) if dd else '0 %'} pour l'instant ; au-delà de −{fr(limit, 0)} %, " + ("son verdict est repoussé : 95 années sur 100, elle n'est pas tombée si bas." if h else "elle est écartée.")})
         checks.append({"title": "Face au S&P 500 gardé", "ok": None, "mid": False, "info": True,
-                       "text": f"{pct(pnl, 2)} contre {pct(bench_pct, 2)} depuis le départ. Pour information : sur deux mois, c'est presque du hasard, "
-                               "cela ne change pas le verdict."})
+                       "text": f"{pct(pnl, 2)} contre {pct(bench_pct, 2)} depuis le départ. " + ("Pour information : même sur un an, une bonne stratégie perd ce duel presque "
+                               "une fois sur deux, cela ne change pas le verdict." if h else "Une IA doit aussi gagner ce duel pour être retenue.")})
     chip, chip_tone, label, tone = ROLES[kind]
-    if (below or not dd_ok) and kind != "faible":
-        label, tone = ("À écarter", "down") if kind is None and not dd_ok else ("À prolonger", "warn")
+    if kind is None:
+        k = live.get("luck") or {"beaten": LUCK}
+        if not dd_ok or k["beaten"] < LUCK:
+            label, tone = "À écarter", "down"
+        elif k["beaten"] >= SKILL and pnl > bench_pct:
+            label, tone = "À petite dose", "warn"
+    elif (below or not dd_ok) and kind != "faible":
+        label, tone = "À prolonger", "warn"
     out = {"role": kind, "past": chip, "past_tone": chip_tone, "zone": [round(z[0], 2), round(z[1], 2)] if z else None, "above": above,
            "checks": checks, "final": over}
     if over:
         return {**out, "label": label, "tone": tone}
-    if sessions >= 21:
+    if sessions >= PROVISIONAL:
         return {**out, "label": f"{label} ?", "tone": tone, "provisional": label}
     return {**out, "label": chip, "tone": chip_tone}
 

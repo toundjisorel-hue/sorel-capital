@@ -26,7 +26,7 @@ DRAG = {"sp500": .0025, "nasdaq": .0025, "smallcaps": .003, "monde": .001, "emer
         "matieres": -.004, "immobilier": .005, "tech": .003, "energie": .006, "finance": .004, "sante": .003, "industrie": .003,
         "conso": .003, "consobase": .005, "services": .006, "materiaux": .004}
 BLACK_MONDAY = "1987-10-19"                                    # la pire séance de l'histoire du S&P 500
-HORIZONS = (1, 5, 10, 21, 31, 42)
+HORIZONS = (1, 5, 10, 21, 42, 63, 126, 189, 252)
 
 
 def unspike(s: pd.Series, limit: float = .04) -> pd.Series:
@@ -279,6 +279,7 @@ def summary(r: dict) -> dict:
     an.iloc[0] = ye.iloc[0] / cap - 1
     full = an[1:] if c.index[0].month > 1 else an
     one = (c.shift(-252) / c - 1).dropna()
+    deep = [float((w / np.maximum.accumulate(w) - 1).min()) for w in (v[i:i + 253] for i in range(0, len(v) - 252, 5))]      # pire baisse de chaque année
     horizon = {}
     for h in HORIZONS:
         x = (c.shift(-h) / c - 1).dropna() * 100
@@ -286,7 +287,7 @@ def summary(r: dict) -> dict:
                            "positive": round(float((x > 0).mean() * 100)), "worst": round(float(x.min()), 1)}
     pct = lambda x: round(float(x) * 100, 1)
     return {"from": c.index[0].strftime("%Y-%m-%d"), "to": c.index[-1].strftime("%Y-%m-%d"), "net_cagr": pct((r["net_end"] / cap) ** (1 / years) - 1),
-            "max_dd": pct(dd), "worst_year": {"year": int(full.idxmin().year), "pct": pct(full.min())},
+            "max_dd": pct(dd), "year_dd": pct(np.quantile(deep, .05)) if deep else pct(dd), "worst_year": {"year": int(full.idxmin().year), "pct": pct(full.min())},
             "best_year": {"year": int(full.idxmax().year), "pct": pct(full.max())}, "years_positive": round(float((full > 0).mean() * 100)),
             "months12_positive": round(float((one > 0).mean() * 100)), "orders_per_year": round(r["orders"] / years, 1),
             "x": round(float(r["net_end"] / cap), 2), "horizon": horizon, "yearly": {str(d.year): pct(v_) for d, v_ in full.items()}}

@@ -1,7 +1,7 @@
 # Sorel Capital — Saison 2027
 
 Des stratégies d'investissement testées avec de l'**argent fictif**, sur le **marché réel**, uniquement avec des produits
-**achetables depuis l'Italie**. Saison du 28 décembre 2026 au 28 février 2027.
+**achetables depuis l'Italie**. Saison du 28 décembre 2026 au 31 décembre 2027.
 
 - Dashboard : https://toundjisorel-hue.github.io/sorel-capital/
 - Telegram : un message quand un ordre est décidé ou passé (sans son la nuit), et le bilan complet chaque samedi.
@@ -17,7 +17,7 @@ Des stratégies d'investissement testées avec de l'**argent fictif**, sur le **
 
 ## Les attaques
 
-Trois fois par semaine, le projet est attaqué exprès, sur de vraies données : `docs/attaques.json` tient le carnet (page « Attaques » du
+Le projet est attaqué exprès, plusieurs fois par mois au moins, sur de vraies données : `docs/attaques.json` tient le carnet (page « Attaques » du
 dashboard) et `labo/` contient les tests. Les règles de travail sont dans `CLAUDE.md`.
 
 ## Les stratégies (5 000 € fictifs chacune)

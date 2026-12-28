@@ -186,7 +186,7 @@ def compose_final(d: dict) -> str:
     """Fin de saison : le verdict de chaque stratégie."""
     lines = [f"<b>Sorel Capital — fin de la {d['season']['name']} : les verdicts</b>"] + _value(d) + [""]
     lines += [f"{x['rank']}. {html.escape(x['name'])} : {_p(x['net_pct'])} net. <b>{html.escape(x['verdict']['label'])}</b>" for x in _ranked(d)] + _assets(d)
-    lines += ["", "Règles fixées avant le départ : le passé long décide, le direct vérifie. Deux mois seuls ne prouvent presque rien."]
+    lines += ["", "Règles fixées avant le départ : le passé long décide, le direct vérifie. Même une année entière ne suffit pas à tout prouver."]
     return "\n".join(lines + _foot(d))
 
 

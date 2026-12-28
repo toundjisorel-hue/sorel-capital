@@ -7,18 +7,20 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sorel import ai_manager, backtest, config, dashboard, data, engine, italia, llm, report, signals, store, strategies, valuation, verdict
+from sorel import ai_manager, backtest, config, dashboard, data, engine, italia, llm, luck, report, signals, store, strategies, valuation, verdict
 from sorel.broker import Book
 from sorel.data import ROME, Market
 
 START = pd.Timestamp("2025-01-01")
 DAYS = pd.bdate_range(START, "2027-03-31")
+PUBLISHED = dict(config.SEASON)          # les tests jouent une saison courte ; la vraie est vérifiée à part
 
 
 @pytest.fixture(autouse=True)
 def dossier(tmp_path, monkeypatch):
     monkeypatch.setenv("SOREL_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setenv("SOREL_SITE_DATA", str(tmp_path / "site" / "data"))
+    monkeypatch.setitem(config.SEASON, "end", "2027-02-28")
 
 
 def bars(values, volume=1000.0, dividends=None, index=DAYS):
@@ -380,8 +382,8 @@ H5 = lambda ahead: {"n": 193, "ahead": ahead, "worst": 2.0, "median": 10.0, "los
 ZONE = {"1": {"p10": -1, "p90": 1}, "21": {"p10": -3, "p90": 5}, "42": {"p10": -5, "p90": 9}}
 HIST = {"strategies": {
     "sp500": {"from": "2005-12-01", "net_cagr": 9.5, "max_dd": -52.0, "bubble": {"max_dd": -47.0}, "five": H5(None)},
-    "sorel": {"from": "2005-12-01", "net_cagr": 10.6, "max_dd": -26.0, "bubble": {"max_dd": -17.0}, "five": H5(47), "horizon": ZONE},
-    "turbo": {"from": "2005-12-01", "net_cagr": 11.7, "max_dd": -25.0, "bubble": {"max_dd": -26.0}, "five": H5(61), "horizon": ZONE},
+    "sorel": {"from": "2005-12-01", "net_cagr": 10.6, "max_dd": -26.0, "year_dd": -25.0, "bubble": {"max_dd": -17.0}, "five": H5(47), "horizon": ZONE},
+    "turbo": {"from": "2005-12-01", "net_cagr": 11.7, "max_dd": -25.0, "year_dd": -23.0, "bubble": {"max_dd": -26.0}, "five": H5(61), "horizon": ZONE},
     "moteur": {"from": "2005-12-01", "net_cagr": 11.4, "max_dd": -46.0, "bubble": {"max_dd": -22.0}, "five": H5(76), "horizon": ZONE,
                "best_trade": {"trades": 12, "with": 15.1, "without": 10.3}},
     "bitcoin": {"from": "2018-01-02", "net_cagr": 12.4, "max_dd": -62.0, "bubble": None, "horizon": ZONE,
@@ -390,8 +392,9 @@ HIST = {"strategies": {
     "benchmark_since_btc": {"net_cagr": 12.1, "max_dd": -33.0}}
 
 
-def judge(sid, pnl, dd, bench, over=True, n=42, hist=None):
-    return verdict.strategy_verdict(config.strategy(sid), {"pnl_pct": pnl, "max_dd_pct": dd}, bench, hist or HIST, n, over)["label"]
+def judge(sid, pnl, dd, bench, over=True, n=42, hist=None, beaten=None):
+    live = {"pnl_pct": pnl, "max_dd_pct": dd, "luck": {"beaten": beaten} if beaten is not None else None}
+    return verdict.strategy_verdict(config.strategy(sid), live, bench, hist or HIST, n, over)["label"]
 
 
 def test_regle_corrigee_avant_le_depart_redecidee_une_seule_fois():
@@ -433,15 +436,42 @@ def test_verdicts_le_passe_decide():
     want = {"turbo": "Vaut le coup", "sorel": "Bon bouclier", "moteur": "À petite dose", "rotation": "À écarter", "bitcoin": "À prolonger",
             "ia": "À prolonger", "ia_off": "À prolonger"}
     for sid, label in want.items():
-        assert judge(sid, 2, -4, 1) == judge(sid, 2, -4, 30) == label                   # deux mois contre le S&P 500 ne changent rien
-    assert judge("sorel", 2, -4, 5, over=False, n=5) == "Protège" and judge("sorel", 2, -4, 5, over=False, n=25) == "Bon bouclier ?"
+        assert judge(sid, 2, -4, 1) == judge(sid, 2, -4, 30) == label                   # le duel contre le S&P 500 ne change rien
+    assert judge("sorel", 2, -4, 5, over=False, n=62) == "Protège" and judge("sorel", 2, -4, 5, over=False, n=63) == "Bon bouclier ?"
 
 
 def test_verdicts_le_direct_verifie():
-    assert judge("sorel", -7, -8, 0) == "À prolonger" and judge("turbo", 1, -14, 0) == "À prolonger"      # hors zone, puis chute trop forte
-    assert judge("rotation", 8, -20, 2) == "À écarter" and judge("ia", 6, -16, 2) == "À écarter" and judge("ia", -9, -9, 2) == "À prolonger"
+    assert judge("sorel", -7, -8, 0) == "À prolonger" and judge("turbo", 1, -24, 0) == "À prolonger"      # hors zone, puis chute trop forte
+    assert judge("turbo", 1, -22, 0) == "Vaut le coup"                                    # une baisse que 5 années sur 100 dépassent : normal
+    assert judge("rotation", 8, -20, 2) == "À écarter"
     lo, hi = verdict.zone(HIST["strategies"]["sorel"], 11)
     assert -3 < lo < -1 and 1 < hi < 5
+
+
+def test_verdict_des_gerants_ia_sur_un_an():
+    """Une IA est retenue si elle bat le S&P 500 gardé ET 95 tirages au sort sur 100 ; écartée sous 50 ou après 25 % de chute."""
+    assert judge("ia", 12, -9, 8, beaten=96) == "À petite dose" == judge("ia_off", 12, -24, 8, beaten=95)
+    assert judge("ia", 12, -9, 13, beaten=99) == "À prolonger" == judge("ia", 12, -9, 8, beaten=94)          # derrière le S&P, ou chance possible
+    assert judge("ia", 12, -9, 8, beaten=49) == "À écarter" == judge("ia", 30, -26, 8, beaten=99) and judge("ia", 5, -9, 2) == "À prolonger"
+    c = {x["title"]: x for x in verdict.strategy_verdict(config.strategy("ia"), {"pnl_pct": 5, "max_dd_pct": -3, "luck": {"beaten": 73}}, 2, HIST, 80, False)["checks"]}
+    assert "73 portefeuilles sur 100" in c["Choisit-elle mieux que le hasard ?"]["text"] and c["Choisit-elle mieux que le hasard ?"]["ok"] is None
+
+
+def test_test_de_chance():
+    """Choisir les trois meilleurs actifs bat presque tous les tirages ; les trois pires, presque aucun ; le calcul est toujours le même."""
+    U = config.AI["offensif"]["universe"]
+    slope = {config.ASSETS[a]["ticker"]: bars(100 * np.exp(np.linspace(0, .2, len(DAYS)) + np.where(DAYS >= pd.Timestamp("2026-12-28"), i * .01, 0)
+                                              * np.clip((DAYS - pd.Timestamp("2026-12-28")).days / 30, 0, 1))) for i, a in enumerate(U)}
+    m = market(at("2027-02-10"), special=slope)
+    buy = lambda names, day="2026-12-28": [{"strategy": "ia_off", "asset": a, "side": "ACHAT", "date": day, "qty": 1500 / m.open_price(a, day)[0]} for a in names]
+    run = lambda t: luck.test(m, t, {"2026-12-28": 5000.0}, "ia_off", U, "2027-02-09")
+    top, low = run(buy([U[-2], U[-3], U[-4]])), run(buy(U[:3]))
+    assert top["beaten"] >= 95 and low["beaten"] <= 5 and top == run(buy([U[-2], U[-3], U[-4]])) and low["median"] < top["own"]
+    assert luck.test(m, [], {}, "ia_off", U, "2027-02-09") is None
+
+
+def test_saison_publiee_un_an():
+    assert (PUBLISHED["start"], PUBLISHED["end"]) == ("2026-12-28", "2027-12-31")
 
 
 def test_la_bulle_de_2000_compte_dans_la_protection():

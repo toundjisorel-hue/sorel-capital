@@ -3,7 +3,8 @@ du marché, et on lance le vrai programme trois fois par jour. Rien n'est envoy�
 
     python labo/repetition.py [graine] [jours] [-v]      # 14 jours par défaut ; 0 = jusqu'à la fin de la saison ; -v montre les messages
     python labo/repetition.py 1 14 --panne=2026-12-27:2026-12-30     # GitHub ne lance plus rien entre ces deux dates
-    python labo/repetition.py 1 14 --chance=0.3                      # seulement 3 passages sur 10 ont lieu"""
+    python labo/repetition.py 1 14 --chance=0.3                      # seulement 3 passages sur 10 ont lieu
+    python labo/repetition.py 1 0 --pas=1                            # toute la saison, un seul passage par nuit (plus rapide)"""
 import html
 import json
 import os
@@ -37,8 +38,8 @@ from sorel.broker import Book  # noqa: E402
 real = data.fetch()
 END = datetime.fromisoformat(config.SEASON["end"]).replace(tzinfo=timezone.utc) + timedelta(days=4)
 stop = min(END, real.now + timedelta(days=DAYS)) if DAYS else END
-OFF_US = {"2026-12-25", "2027-01-01", "2027-01-18", "2027-02-15"}
-OFF_EU = {"2026-12-24", "2026-12-25", "2026-12-31", "2027-01-01"}
+OFF_US = {"2026-12-25", "2027-01-01", "2027-01-18", "2027-02-15", "2027-03-26", "2027-05-31", "2027-06-18", "2027-07-05", "2027-09-06", "2027-11-25", "2027-12-24"}
+OFF_EU = {"2026-12-24", "2026-12-25", "2026-12-31", "2027-01-01", "2027-03-26", "2027-03-29", "2027-12-24", "2027-12-31"}
 rng, future = np.random.default_rng(SEED), {}
 for t, df in real.bars.items():
     kind, first = data._kind(t), df.index[-1] + pd.Timedelta(days=1)
@@ -84,7 +85,7 @@ llm.requests.post = fake_post
 report.send = lambda text, quiet=False: (sent.append((now, quiet, text)), True)[1]
 known, day = len(store.read_jsonl(store.RUNS)), real.now.replace(hour=0, minute=0, second=0, microsecond=0)
 while day <= stop:
-    for h, m in ((1, 39), (3, 27), (12, 34)):
+    for h, m in ((1, 39), (3, 27), (12, 34)) if OPT.get("pas") != "1" else ((3, 27),):
         now = day.replace(hour=h, minute=m)
         if now <= real.now or now > stop or down(now):
             continue

@@ -14,7 +14,7 @@ SEASON = {
     "id": "2027",
     "name": "Saison 2027",
     "start": "2026-12-28",   # premiers ordres à l'ouverture de Xetra (9 h, heure de Rome)
-    "end": "2027-02-28",
+    "end": "2027-12-31",            # prolongée de deux mois à un an le 28/12/2026, avant le premier ordre
 }
 
 CAPITAL = 5_000.0            # capital fictif de départ de chaque stratégie (€)

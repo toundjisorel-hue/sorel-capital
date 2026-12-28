@@ -99,11 +99,11 @@ sessions = [d for d in market.sessions(config.SEASON["start"]) if d <= config.SE
 failed, wrong = [r for r in store.read_jsonl(store.RUNS)[known:] if not r["ok"]], 0
 if sessions:
     prices = engine.closes(market, sessions[-1])
-    for c in config.STRATEGIES:
+    for c in config.STRATEGIES:                 # le timbre peut faire passer le liquide un peu sous zéro : toléré jusqu'à 0,2 %
         book = Book(c["id"], state["strategies"][c["id"]]["book"])
         value = book.value(prices)
         ledger = equity[(equity.strategy == c["id"]) & (equity.date == sessions[-1])].equity.iloc[0]
-        bad = abs(value - ledger) > .01 or book.cash < -1 or any(p["qty"] < 0 for p in book.positions.values())
+        bad = abs(value - ledger) > .01 or book.cash < -value * config.TAX["bollo"] or any(p["qty"] < 0 for p in book.positions.values())
         wrong += bad
         n = sum(t["strategy"] == c["id"] and t["asset"] != "cash" and t["side"] in ("ACHAT", "VENTE") for t in trades)
         print(f"{c['name']:22s} portefeuille {value:9.2f}  registre {ledger:9.2f}  ordres {n:3d}  {'PROBLÈME' if bad else 'ok'}")

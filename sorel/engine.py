@@ -195,7 +195,8 @@ def _stamp_duty(state: dict, market: Market, res: DayResult, now: datetime, ledg
             book = Book(sid, st["book"])
             book.cash -= due
             st["book"] = book.to_dict()
-            f = Fill(q, sid, "timbre", "TIMBRE", 0.0, 0.0, 0.0, due, 0.0, 0.0, 0.0, 0.0, 0.0,
+            day = done[-1] if q >= config.SEASON["end"] else q        # après la dernière séance, plus aucune valeur ne le porterait
+            f = Fill(day, sid, "timbre", "TIMBRE", 0.0, 0.0, 0.0, due, 0.0, 0.0, 0.0, 0.0, 0.0,
                      f"Impôt de timbre (0,2 % par an), trimestre clos le {_fr(q)}", "calculé sur la valeur quotidienne du portefeuille")
             res.fills.append(f)
             rows.append(f.row())

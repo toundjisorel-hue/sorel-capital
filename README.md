@@ -13,7 +13,8 @@ Des stratégies d'investissement testées avec de l'**argent fictif**, sur le **
 2. Le lendemain à 9 h, l'ordre est exécuté au vrai prix d'ouverture de Xetra. Si un prix manque, rien n'est exécuté.
 3. Chaque portefeuille est valorisé à la vraie clôture de chaque séance, en euros, frais et impôts compris.
 4. À la fin de la saison, chaque stratégie reçoit un verdict selon des règles écrites avant le départ (`sorel/verdict.py`) : son passé décide
-   (rapporte-t-elle plus que le S&P 500 gardé ? protège-t-elle ?), le direct vérifie qu'elle se comporte normalement.
+   (rapporte-t-elle plus que le S&P 500 gardé ? protège-t-elle ?), le direct vérifie qu'elle se comporte normalement. Les gérants IA
+   n'ont pas de passé : ils doivent battre le S&P 500 gardé et 95 portefeuilles sur 100 tirés au sort (`sorel/luck.py`).
 
 ## Les attaques
 

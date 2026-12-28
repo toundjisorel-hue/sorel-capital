@@ -470,6 +470,20 @@ def test_test_de_chance():
     assert luck.test(m, [], {}, "ia_off", U, "2027-02-09") is None
 
 
+def test_dernier_timbre_compte_dans_le_registre():
+    """Saison finie un jour où la Bourse est fermée (31/12/2027) : le timbre du dernier trimestre doit être dans la dernière valeur affichée."""
+    config.SEASON["end"] = "2027-03-31"
+    m0 = market(at("2026-12-28"), drop={t: ["2027-03-31"] for t in config.product_tickers()})
+    state, _ = play(m0, ["2026-12-27", "2026-12-28", "2027-03-30"])
+    state, m = play(m0, ["2027-04-01", "2027-04-02"], state)
+    eq, day = store.read_equity(), "2027-03-30"
+    assert eq["date"].max() == day and any(t["side"] == "TIMBRE" for t in store.read_trades())
+    for sid in ("sorel", "sp500"):
+        row = eq[(eq.strategy == sid) & (eq.date == day)].iloc[0]
+        assert Book(sid, state["strategies"][sid]["book"]).value(engine.closes(m, day)) == pytest.approx(row.equity, abs=.01)
+        assert row.bollo > 1 and row.bollo_due == 0
+
+
 def test_saison_publiee_un_an():
     assert (PUBLISHED["start"], PUBLISHED["end"]) == ("2026-12-28", "2027-12-31")
 

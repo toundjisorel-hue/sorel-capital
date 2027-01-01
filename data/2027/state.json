@@ -1,7 +1,7 @@
 {
  "created": "2026-12-26T01:32:44+00:00",
- "last_run": "2027-01-01T02:02:31+00:00",
- "runs": 37,
+ "last_run": "2027-01-01T02:45:54+00:00",
+ "runs": 38,
  "season": {
   "end": "2027-12-31",
   "id": "2027",
@@ -49,12 +49,12 @@
   },
   "ia": {
    "ai_last": {
-    "conviction": 65,
-    "date": "2026-12-24",
-    "main_risk": "Le risque principal est que la correction des marchés actions se poursuive, ce qui ferait baisser la valeur de mes positions sp500 et immobilier.",
+    "conviction": 45,
+    "date": "2026-12-31",
+    "main_risk": "La hausse des taux d'intérêt par la Fed pourrait continuer à faire baisser les actions et les obligations, réduisant la valeur du portefeuille.",
     "model": "Groq qwen/qwen3.8-27b",
-    "news_count": 29,
-    "summary": "Je commence prudemment avec 70% du capital en investissant dans les grandes entreprises US (sp500) et l'immobilier, qui montrent une bonne forme récente. J'ajoute 20% d'obligations courtes pour stabiliser le portefeuille face à la volatilité actuelle. Je garde 30% en liquidités pour ne pas tout miser d'un coup et pour pouvoir acheter si le marché baisse."
+    "news_count": 26,
+    "summary": "Je garde exactement les mêmes lignes car vendre maintenant déclencherait des impôts lourds et des frais, ce qui détruirait la performance. Le marché est volatil et les taux montent, donc je préfère la stabilité de mes obligations et de l'immobilier plutôt que de prendre des risques inutiles. Le reste de l'argent reste sur le compte rémunéré pour générer un petit revenu sans risque."
    },
    "bollo_until": "2026-12-31",
    "book": {
@@ -117,8 +117,17 @@
     "wins": 0
    },
    "div_seen": [],
-   "last_decision": "2026-12-24",
-   "pending": null,
+   "last_decision": "2026-12-31",
+   "pending": {
+    "created": "2027-01-01T02:45:54+00:00",
+    "eligible": "2027-01-01",
+    "reason": "Je garde exactement les mêmes lignes car vendre maintenant déclencherait des impôts lourds et des frais, ce qui détruirait la performance. Le marché est volatil et les taux montent, donc je préfère la stabilité de mes obligations et de l'immobilier plutôt que de prendre des risques inutiles. Le reste de l'argent reste sur le compte rémunéré pour générer un petit revenu sans risque. Portefeuille visé : S&P 500 30 %, Immobilier US 20 %, Oblig. US 7-10 ans 20 % ; compte rémunéré 30 %. (Modèle Groq qwen/qwen3.8-27b, 26 titres lus.)",
+    "targets": {
+     "immobilier": 0.2,
+     "oblig10": 0.2,
+     "sp500": 0.3
+    }
+   },
    "targets": {
     "immobilier": 0.2,
     "oblig10": 0.2,
@@ -127,12 +136,12 @@
   },
   "ia_off": {
    "ai_last": {
-    "conviction": 75,
-    "date": "2026-12-24",
-    "main_risk": "Le risque principal est que la correction du secteur technologique et la faiblesse des petites capitalisations s'étendent au reste du marché, entraînant une baisse des secteurs défensifs comme la santé.",
+    "conviction": 85,
+    "date": "2026-12-31",
+    "main_risk": "Une nouvelle hausse des taux par la Fed pourrait freiner la croissance économique et faire chuter les actions, malgré la force actuelle de l'énergie.",
     "model": "Groq qwen/qwen3.8-27b",
-    "news_count": 29,
-    "summary": "Je mise sur l'énergie car elle est la seule à avoir une forte tendance haussière sur un an (+43%) et reste solide sur un mois, ce qui est rare. J'ajoute la santé car elle est très forte sur 3 mois (+6.7%) et offre une bonne diversification par rapport aux techs qui souffrent. Je garde une base de 20% sur le S&P 500 pour profiter de la reprise générale du marché sans prendre trop de risque."
+    "news_count": 26,
+    "summary": "Je garde mon portefeuille actuel car l'énergie est le secteur le plus fort du marché avec une hausse de 43% sur un an, soutenue par la tension géopolitique sur le pétrole. La santé reste un pilier défensif solide avec une performance de 17% et une volatilité faible, ce qui protège le capital. Je maintiens l'exposition au S&P 500 pour profiter de la reprise potentielle, mais sans augmenter le risque car la Fed envisage de nouvelles hausses de taux."
    },
    "bollo_until": "2026-12-31",
    "book": {
@@ -195,8 +204,17 @@
     "wins": 0
    },
    "div_seen": [],
-   "last_decision": "2026-12-24",
-   "pending": null,
+   "last_decision": "2026-12-31",
+   "pending": {
+    "created": "2027-01-01T02:45:54+00:00",
+    "eligible": "2027-01-01",
+    "reason": "Je garde mon portefeuille actuel car l'énergie est le secteur le plus fort du marché avec une hausse de 43% sur un an, soutenue par la tension géopolitique sur le pétrole. La santé reste un pilier défensif solide avec une performance de 17% et une volatilité faible, ce qui protège le capital. Je maintiens l'exposition au S&P 500 pour profiter de la reprise potentielle, mais sans augmenter le risque car la Fed envisage de nouvelles hausses de taux. Portefeuille visé : Énergie US 40 %, Santé US 30 %, S&P 500 20 % ; compte rémunéré 10 %. (Modèle Groq qwen/qwen3.8-27b, 26 titres lus.)",
+    "targets": {
+     "energie": 0.4,
+     "sante": 0.3,
+     "sp500": 0.2
+    }
+   },
    "targets": {
     "energie": 0.4,
     "sante": 0.3,

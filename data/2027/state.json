@@ -1,7 +1,7 @@
 {
  "created": "2026-12-26T01:32:44+00:00",
- "last_run": "2026-12-31T13:27:39+00:00",
- "runs": 36,
+ "last_run": "2027-01-01T02:02:31+00:00",
+ "runs": 37,
  "season": {
   "end": "2027-12-31",
   "id": "2027",
@@ -10,7 +10,7 @@
  },
  "strategies": {
   "bitcoin": {
-   "bollo_until": "2026-12-27",
+   "bollo_until": "2026-12-31",
    "book": {
     "cash": 0.0,
     "fees": 0.0,
@@ -56,9 +56,9 @@
     "news_count": 29,
     "summary": "Je commence prudemment avec 70% du capital en investissant dans les grandes entreprises US (sp500) et l'immobilier, qui montrent une bonne forme récente. J'ajoute 20% d'obligations courtes pour stabiliser le portefeuille face à la volatilité actuelle. Je garde 30% en liquidités pour ne pas tout miser d'un coup et pour pouvoir acheter si le marché baisse."
    },
-   "bollo_until": "2026-12-27",
+   "bollo_until": "2026-12-31",
    "book": {
-    "cash": 0.0,
+    "cash": -0.06,
     "fees": 3.0,
     "losses": 0,
     "positions": {
@@ -134,9 +134,9 @@
     "news_count": 29,
     "summary": "Je mise sur l'énergie car elle est la seule à avoir une forte tendance haussière sur un an (+43%) et reste solide sur un mois, ce qui est rare. J'ajoute la santé car elle est très forte sur 3 mois (+6.7%) et offre une bonne diversification par rapport aux techs qui souffrent. Je garde une base de 20% sur le S&P 500 pour profiter de la reprise générale du marché sans prendre trop de risque."
    },
-   "bollo_until": "2026-12-27",
+   "bollo_until": "2026-12-31",
    "book": {
-    "cash": 0.0,
+    "cash": -0.07,
     "fees": 3.0,
     "losses": 0,
     "positions": {
@@ -204,7 +204,7 @@
    }
   },
   "moteur": {
-   "bollo_until": "2026-12-27",
+   "bollo_until": "2026-12-31",
    "book": {
     "cash": 0.0,
     "fees": 0.0,
@@ -242,9 +242,9 @@
    "targets": {}
   },
   "rotation": {
-   "bollo_until": "2026-12-27",
+   "bollo_until": "2026-12-31",
    "book": {
-    "cash": 0.0,
+    "cash": -0.08,
     "fees": 3.0,
     "losses": 0,
     "positions": {
@@ -307,9 +307,9 @@
    }
   },
   "sorel": {
-   "bollo_until": "2026-12-27",
+   "bollo_until": "2026-12-31",
    "book": {
-    "cash": 0.0,
+    "cash": -0.05,
     "fees": 2.0,
     "losses": 0,
     "positions": {
@@ -370,9 +370,9 @@
    }
   },
   "sp500": {
-   "bollo_until": "2026-12-27",
+   "bollo_until": "2026-12-31",
    "book": {
-    "cash": 0.0,
+    "cash": -0.08,
     "fees": 1.0,
     "losses": 0,
     "positions": {
@@ -408,9 +408,9 @@
    }
   },
   "turbo": {
-   "bollo_until": "2026-12-27",
+   "bollo_until": "2026-12-31",
    "book": {
-    "cash": 0.0,
+    "cash": -0.04,
     "fees": 2.0,
     "losses": 0,
     "positions": {
